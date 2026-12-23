@@ -11,6 +11,23 @@ only by JVM tests in place of the `android.jar` stub).
 - Version: `1.7` (versionCode `8`)
 - Min SDK: Android 8.0 (API 26) — Target SDK: Android 16 (API 36)
 
+## Screenshots
+
+![Gestionnaire overview — representative mockup renders](docs/screenshots/overview.png)
+
+| Home | Folder browser | Storage |
+|---|---|---|
+| ![Home screen](docs/screenshots/home.png) | ![Folder browser](docs/screenshots/browser.png) | ![Storage](docs/screenshots/storage.png) |
+| **Storage analysis** | **Duplicates** | **Trash** |
+| ![Storage analysis](docs/screenshots/analysis.png) | ![Duplicate files](docs/screenshots/duplicates.png) | ![Trash](docs/screenshots/trash.png) |
+
+> **Mockup renders, not device screenshots.** These PNGs are rendered by headless Chrome
+> (1080 × 2400 for each 360 × 800 dp screen, banner 1200 × 630) from the self-contained
+> HTML/CSS mockup [`docs/mockups/gestionnaire-mockup.html`](docs/mockups/gestionnaire-mockup.html),
+> built from the app's real theme palette, vector icons and French UI copy, with fictional
+> sample data. Regenerate them with `python docs/mockups/generate_mockups.py`
+> (Chrome, Chromium or Edge; see `--help` for options).
+
 ## Theme
 
 Single dark theme **"Graphite doux"** (soft graphite) with pastel accents: graphite background

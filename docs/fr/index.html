@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestionnaire — Gestionnaire de fichiers Android 100 % local</title>
+  <meta name="description" content="Un gestionnaire de fichiers Android sobre et sombre, avec une interface française : dossiers, catégories, archives ZIP, corbeille 30 jours, analyse du stockage et détection des doublons par SHA-256. Aucune permission réseau, sans publicité, zéro bibliothèque tierce.">
+  <meta name="theme-color" content="#1A1C22">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Gestionnaire — Vos fichiers, au calme et bien rangés.">
+  <meta property="og:description" content="Gestionnaire de fichiers Android 100 % local, écrit en Kotlin. Thème sombre « Graphite doux », interface française, corbeille 30 jours, archives ZIP, doublons SHA-256. Aucune permission INTERNET, sans publicité, zéro bibliothèque tierce.">
+  <meta property="og:url" content="https://emellane.github.io/gestionnaire-fichiers/fr/">
+  <meta property="og:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://emellane.github.io/gestionnaire-fichiers/fr/">
+  <link rel="alternate" hreflang="en" href="https://emellane.github.io/gestionnaire-fichiers/">
+  <link rel="alternate" hreflang="fr" href="https://emellane.github.io/gestionnaire-fichiers/fr/">
+  <link rel="alternate" hreflang="x-default" href="https://emellane.github.io/gestionnaire-fichiers/">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+    <!-- Interface icons (stroke) -->
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+
+    <!-- Real app icons (solid, path data from res/drawable/ic_*.xml) -->
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3,18h6v-2H3v2zM3,6v2h18V6H3zM3,13h12v-2H3v2z"/></symbol>
+    <symbol id="i-pie" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11,2v20c-5.07,-0.5 -9,-4.79 -9,-10s3.93,-9.5 9,-10zM13.03,2v8.99H22c-0.47,-4.74 -4.24,-8.52 -8.97,-8.99zM13.03,13.01V22c4.74,-0.47 8.5,-4.25 8.97,-8.99h-8.97z"/></symbol>
+    <symbol id="i-duplicates" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16,1H4c-1.1,0 -2,0.9 -2,2v14h2V3h12V1zM19,5H8c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM19,21H8V7h11v14z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20,6h-8l-2,-2H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2zM12,7h2v2h-2V7zM12,10h2v2h-2v-2zM12,13h2v2h-2v-2zM12,16h2v2h-2v-2z"/></symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <div class="container nav-wrap">
+      <a class="brand" href="#top" aria-label="Gestionnaire — retour en haut">
+        <img src="../assets/logo.svg" width="38" height="38" alt="">
+        <span class="brand-name">Gestionnaire</span>
+        <span class="brand-ver">1.7</span>
+      </a>
+
+      <nav class="nav" id="primary-nav" aria-label="Navigation principale">
+        <a href="#features">Fonctionnalités</a>
+        <a href="#screenshots">Captures</a>
+        <a href="#privacy">Confidentialité</a>
+        <a href="#stack">Sous le capot</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-cta" href="#download">Télécharger</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-hide-sm" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <div class="lang-switch" role="group" aria-label="Langue">
+          <a href="../index.html" hreflang="en" lang="en" aria-label="Afficher le site en anglais">EN</a>
+          <span class="active" aria-current="true">FR</span>
+        </div>
+        <a class="btn btn-primary btn-sm header-dl" href="#download">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          <span>Télécharger</span>
+        </a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Ouvrir la navigation" data-label-open="Ouvrir la navigation" data-label-close="Fermer la navigation">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="pill pill-sage"><span class="dot"></span> v1.7 · Android 8.0+ · 100 % hors ligne</span>
+          <p class="eyebrow">Android · 100 % local</p>
+          <h1 id="hero-title">Vos fichiers,<br><span class="grad">au calme<br>et bien rangés.</span></h1>
+          <p class="lead">
+            Gestionnaire est un gestionnaire de fichiers Android natif qui parcourt, range, compresse et nettoie
+            votre stockage entièrement sur votre téléphone. Un thème sombre <strong>« Graphite doux »</strong>,
+            une interface en français, <strong>aucune permission réseau</strong>, pas de publicité, pas de compte —
+            et pas une seule bibliothèque tierce dans l'application.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#download">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Télécharger l'APK 1.7
+              <span class="btn-meta">0,8 Mo</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="#screenshots">
+              Découvrir les écrans
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </div>
+
+          <ul class="hero-badges" aria-label="En bref">
+            <li>100 % hors ligne</li>
+            <li>Sans pub ni traceur</li>
+            <li>Interface française</li>
+            <li class="dim">Thème sombre unique</li>
+            <li class="dim">Gratuit, sans compte</li>
+          </ul>
+
+          <div class="perm-card" aria-label="Permissions déclarées par l'APK de version">
+            <div class="perm-head">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="perm-title">Permissions déclarées par l'APK de version</span>
+            </div>
+            <ul class="perm-list">
+              <li class="off"><span class="perm-state">non demandée</span><code>android.permission.INTERNET</code></li>
+              <li class="off"><span class="perm-state">non demandée</span><code>android.permission.ACCESS_NETWORK_STATE</code></li>
+              <li class="on"><span class="perm-state">stockage</span><code>android.permission.MANAGE_EXTERNAL_STORAGE</code></li>
+              <li class="on"><span class="perm-state">stockage</span><code>READ / WRITE_EXTERNAL_STORAGE · Android 8–10</code></li>
+              <li class="on"><span class="perm-state">APK</span><code>android.permission.REQUEST_INSTALL_PACKAGES</code></li>
+            </ul>
+            <p class="perm-foot"><code>allowBackup="false"</code> · <code>usesCleartextTraffic="false"</code> · aucune autre permission.</p>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="phone-stage">
+            <div class="float-chip chip-a" aria-hidden="true"><span class="dot"></span> Aucune permission INTERNET</div>
+            <div class="float-chip chip-b" aria-hidden="true">Doublons SHA-256</div>
+            <div class="float-chip chip-c" aria-hidden="true">Corbeille 30 jours</div>
+
+            <figure class="phone phone-a">
+              <img src="../screenshots/duplicates.png" alt="Écran Doublons : groupes SHA-256, copies conservées et espace récupérable" width="1080" height="2400">
+            </figure>
+            <figure class="phone phone-b">
+              <img src="../screenshots/home.png" alt="Écran d'accueil de Gestionnaire : fichiers récents, catégories et jauges de stockage" width="1080" height="2400" fetchpriority="high">
+            </figure>
+            <figure class="phone phone-c">
+              <img src="../screenshots/browser.png" alt="Écran du navigateur de dossiers : documents triés par date" width="1080" height="2400">
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats band -->
+    <section class="stats-band" aria-label="Gestionnaire en chiffres">
+      <div class="container stats-grid">
+        <div class="stat">
+          <span class="stat-k">0</span>
+          <span class="stat-t">permission réseau</span>
+          <span class="stat-d">Pas d'INTERNET · aucune socket</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">0</span>
+          <span class="stat-t">bibliothèque tierce à l'exécution</span>
+          <span class="stat-d">Kotlin + framework Android uniquement</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">0,8 Mo</span>
+          <span class="stat-t">APK de version signé</span>
+          <span class="stat-d">807 241 octets · v1.7</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">190</span>
+          <span class="stat-t">tests unitaires</span>
+          <span class="stat-d">JVM + Robolectric · 0 échec</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Fonctionnalités</p>
+          <h2>Tout ce qu'on attend d'un gestionnaire de fichiers.</h2>
+          <p class="section-lead">Pensé pour le quotidien : trouver, déplacer et nettoyer ses fichiers — avec les garde-fous qui sauvent le jour où l'on compte dessus.</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-gold"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span>
+            <h3>Un accueil qui montre l'essentiel</h3>
+            <p>Fichiers récents, tuiles de catégories et jauges de stockage sur un seul écran. Reprenez où vous en étiez, accédez directement à un type de fichier ou voyez l'espace restant sur chaque volume.</p>
+            <ul class="ticks">
+              <li>Fichiers récents : les 30 derniers ouverts, historique effaçable</li>
+              <li>Catégories et compteurs en direct : Images, Vidéos, Audio, Documents, Téléchargements, APK, Archives</li>
+              <li>Stockage interne et carte SD</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-sage"><svg class="icon" aria-hidden="true"><use href="#i-sort"/></svg></span>
+            <h3>De l'ordre, pas du fouillis</h3>
+            <p>Les dossiers d'abord, les fichiers modifiés le plus récemment en tête par défaut, et la date et l'heure exactes sur chaque ligne. Changez le tri, passez en grille ou lancez une recherche depuis n'importe où.</p>
+            <ul class="ticks">
+              <li>Tri par nom, date, taille ou type, dans les deux sens</li>
+              <li>Fil d'Ariane, vue liste ou grille, favoris, fichiers cachés</li>
+              <li>Recherche sur tout le stockage ou le dossier courant, sans tenir compte de la casse, des accents ni des ligatures (œ → oe)</li>
+              <li>Tirer pour actualiser sur chaque liste, recherche décalée de 150 ms</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-lav"><svg class="icon" aria-hidden="true"><use href="#i-pie"/></svg></span>
+            <h3>Voyez où passe votre stockage</h3>
+            <p>L'analyse du stockage lit l'index embarqué et le transforme en répartition claire : vous savez quoi nettoyer avant de supprimer.</p>
+            <ul class="ticks">
+              <li>Espace occupé par type de fichier</li>
+              <li>Plus gros fichiers du stockage</li>
+              <li>Totaux des fichiers et dossiers par volume, stockage interne et carte SD</li>
+              <li>Dossiers <code>Android</code> et <code>.thumbnails</code> exclus de l'index</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-cyan"><svg class="icon" aria-hidden="true"><use href="#i-duplicates"/></svg></span>
+            <h3>Des doublons sans pari risqué</h3>
+            <p>Les doublons sont détectés par leur contenu complet, pas par leur nom. Seuls les fichiers strictement identiques sont regroupés, et l'application refuse de laisser supprimer la dernière copie d'un groupe.</p>
+            <ul class="ticks">
+              <li>Taille, empreinte rapide, puis SHA-256 complet</li>
+              <li>Fichiers cachés et vides ignorés ; un même chemin n'est jamais compté deux fois</li>
+              <li>Copie la plus ancienne conservée par défaut ; la dernière copie non cochée d'un groupe ne peut pas être cochée</li>
+              <li>Le déplacement d'un groupe vers la corbeille est refusé s'il devait le vider entièrement</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-peach"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></span>
+            <h3>Supprimez sans retenir votre souffle</h3>
+            <p>Chaque suppression part dans une corbeille interne pendant 30 jours. Restaurez un élément à son emplacement d'origine, ou videz la corbeille quand vous êtes sûr.</p>
+            <ul class="ticks">
+              <li>Conservation 30 jours avec compte à rebours par élément</li>
+              <li>Restauration à l'emplacement d'origine, renommée automatiquement en cas de conflit</li>
+              <li>Suppression définitive, corbeille vidée, purge automatique après 30 jours</li>
+              <li>Sélectionner un dossier masque ses descendants : rien n'est mis à la corbeille deux fois</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-pink"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg></span>
+            <h3>Archives ZIP, sans piège</h3>
+            <p>Compressez une sélection et inspectez une archive avant de l'extraire, avec les garde-fous contre les pièges classiques.</p>
+            <ul class="ticks">
+              <li>Compression en <code>.zip</code> via un fichier temporaire <code>.part</code> ; l'archive ne s'inclut jamais elle-même</li>
+              <li>Visionneuse intégrée : cases à cocher, tout sélectionné par défaut, bascule par dossier entier</li>
+              <li>Extraction dans un dossier unique (<code>name/</code> ou <code>name (1)/</code>) avec protection contre le zip slip</li>
+              <li>RAR, 7z et tar sont reconnus mais pas extraits ; pas de chiffrement d'archive</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots" class="section section-alt">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Visite guidée</p>
+          <h2>Pensé pour le sombre.</h2>
+          <p class="section-lead">Six écrans dans la palette « Graphite doux » : surfaces graphite, accent champagne et catégories pastel désaturées — espacements généreux, cibles tactiles de 48 dp et libellés en français.</p>
+        </header>
+
+        <div class="shot-grid">
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/home.png" data-title="Accueil" data-caption="Fichiers récents, catégories avec compteurs, jauges de stockage et outils d'entretien.">
+            <span class="shot-frame"><img src="../screenshots/home.png" alt="Écran d'accueil : fichiers récents, catégories images, vidéos, audio, documents, téléchargements, APK et archives, jauges de stockage" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">01</span>
+              <span class="shot-name">Accueil</span>
+              <span class="shot-desc">Fichiers récents, catégories, jauges et outils</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/browser.png" data-title="Navigateur de dossiers" data-caption="Liste triée par date, fil d'Ariane et bouton « Nouveau dossier » pleine largeur.">
+            <span class="shot-frame"><img src="../screenshots/browser.png" alt="Écran du navigateur de dossiers : dossier Documents, fil d'Ariane, fichiers triés par date et bouton Nouveau dossier" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">02</span>
+              <span class="shot-name">Navigateur de dossiers</span>
+              <span class="shot-desc">Lignes triées par date, fil d'Ariane et nouveau dossier</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/storage.png" data-title="Stockage" data-caption="Utilisation par volume : stockage interne et carte SD amovible.">
+            <span class="shot-frame"><img src="../screenshots/storage.png" alt="Écran Stockage avec les jauges d'utilisation du stockage interne et de la carte SD" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">03</span>
+              <span class="shot-name">Stockage</span>
+              <span class="shot-desc">Stockage interne et carte SD en un coup d'œil</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/analysis.png" data-title="Analyse du stockage" data-caption="Vue d'ensemble indexée, répartition par type de fichier et plus gros fichiers, avec un raccourci vers les doublons.">
+            <span class="shot-frame"><img src="../screenshots/analysis.png" alt="Écran Analyse du stockage : taille totale indexée, nombre de fichiers et dossiers, répartition par type et plus gros fichiers" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">04</span>
+              <span class="shot-name">Analyse du stockage</span>
+              <span class="shot-desc">Répartition par type, totaux et plus gros fichiers</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/duplicates.png" data-title="Doublons" data-caption="Groupes de doublons SHA-256 avec une copie conservée par défaut, récapitulatif d'espace récupérable et barre de suppression.">
+            <span class="shot-frame"><img src="../screenshots/duplicates.png" alt="Écran Doublons : groupes de fichiers identiques, copies conservées, doublons cochés et espace récupérable" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">05</span>
+              <span class="shot-name">Doublons</span>
+              <span class="shot-desc">Groupes SHA-256, copies conservées et espace récupérable</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/trash.png" data-title="Corbeille" data-caption="Éléments supprimés conservés 30 jours, chacun avec son compte à rebours et son action de restauration.">
+            <span class="shot-frame"><img src="../screenshots/trash.png" alt="Écran Corbeille : éléments supprimés avec leur temps de conservation restant et boutons de restauration" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">06</span>
+              <span class="shot-name">Corbeille</span>
+              <span class="shot-desc">Conservation 30 jours avec compte à rebours par élément</span>
+            </span>
+          </button>
+        </div>
+
+        <p class="mockup-note">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+          <span>Ces images sont des maquettes HTML/CSS haute fidélité de l'interface 1.7, rendues en PNG par Chrome headless depuis la source autonome <code>docs/mockups/gestionnaire-mockup.html</code>. Aucun appareil ni émulateur Android n'était connecté : ce sont des aperçus représentatifs, pas des captures d'écran d'appareil, et tous les noms, compteurs et dates sont des données fictives. L'interface de l'application est en français.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Privacy -->
+    <section id="privacy" class="section">
+      <div class="container security-grid">
+        <div class="security-copy">
+          <p class="eyebrow">Confidentialité</p>
+          <h2>Hors ligne n'est pas une option. C'est l'architecture.</h2>
+          <p class="section-lead">Gestionnaire ne demande pas le réseau, n'embarque aucune couche réseau et n'a nulle part où envoyer vos données, même s'il le voulait.</p>
+
+          <ul class="check-list">
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Aucune permission INTERNET</strong><span>Sans elle, Android refuse lui-même toute socket réseau. Aucun code FTP, SMB, WebDAV ou cloud dans l'APK : la fonctionnalité n'existe tout simplement pas.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Pas de compte, pas de pub, pas d'analyse</strong><span>Pas de connexion, pas d'identifiant publicitaire, pas de rapport de plantage ni de télémétrie. Ouvrez l'application en avion : chaque fonction continue de marcher.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Zéro bibliothèque tierce à l'exécution</strong><span>Seulement Kotlin et le framework Android. Pas d'AndroidX, pas de Material Components, pas de parseur JSON externe dans l'APK.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Des réglages verrouillés par défaut</strong><span><code>android:allowBackup="false"</code> garde les données de l'application hors des sauvegardes cloud et <code>usesCleartextTraffic="false"</code> ferme le trafic en clair. Le partage passe par un fournisseur <code>content://</code> interne en lecture seule, limité à une liste blanche de racines.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Des garde-fous sur les actions destructrices</strong><span>La sélection des doublons et la mise à la corbeille refusent de supprimer la dernière copie d'un groupe de fichiers identiques ; les suppressions attendent 30 jours dans la corbeille interne avant de devenir irréversibles.</span></div>
+            </li>
+          </ul>
+        </div>
+
+        <aside class="vault-card reveal" aria-label="Résumé de l'audit du manifeste">
+          <div class="vault-head">
+            <span class="vault-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <div>
+              <h3>Audit du manifeste</h3>
+              <p>Ce que l'APK de version peut faire — ou pas</p>
+            </div>
+            <span class="pill pill-sage vault-pill"><span class="dot"></span> Hors ligne</span>
+          </div>
+
+          <div class="vault-row">
+            <div>
+              <strong>Accès réseau</strong>
+              <span>Aucune permission INTERNET ni ACCESS_NETWORK_STATE, aucune socket</span>
+            </div>
+            <span class="switch off" title="Impossible" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>Sauvegarde cloud</strong>
+              <span><code>android:allowBackup="false"</code> — les données restent sur le téléphone</span>
+            </div>
+            <span class="switch off" title="Impossible" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>Trafic en clair</strong>
+              <span><code>usesCleartextTraffic="false"</code> dans le manifeste</span>
+            </div>
+            <span class="switch off" title="Bloqué" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>Accès au stockage</strong>
+              <span>Android 11+ : <code>MANAGE_EXTERNAL_STORAGE</code> ; Android 8–10 : lecture / écriture héritées</span>
+            </div>
+            <span class="switch on" title="Déclaré" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>Installation d'APK</strong>
+              <span><code>REQUEST_INSTALL_PACKAGES</code> — uniquement pour un APK que vous ouvrez</span>
+            </div>
+            <span class="switch on" title="Déclaré" aria-hidden="true"><span></span></span>
+          </div>
+
+          <div class="vault-note">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+            <p><strong>Rien d'autre n'est déclaré.</strong> Les interrupteurs verts marquent ce que l'application ne peut pas faire ; les interrupteurs or marquent les permissions réellement nécessaires pour gérer les fichiers et installer un APK que vous choisissez.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Stack -->
+    <section id="stack" class="section section-alt">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Sous le capot</p>
+          <h2>Petit, ciblé et fait pour durer.</h2>
+          <p class="section-lead">Une seule Activity, des vues écrites à la main et un cœur Kotlin pur qui tourne dans les tests JVM. L'APK de version tient sous le mégaoctet.</p>
+        </header>
+
+        <div class="stack-grid">
+          <div class="stack-item reveal">
+            <span class="stack-k">Kotlin</span>
+            <span class="stack-v">Activity unique · interface programmatique</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Framework Android</span>
+            <span class="stack-v">ListView / GridView · BaseAdapter</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">minSdk 26</span>
+            <span class="stack-v">Android 8.0 et plus</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">targetSdk 36</span>
+            <span class="stack-v">Android 16 · compileSdk 36</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Cœur Kotlin pur</span>
+            <span class="stack-v">Tri · recherche · ZIP · corbeille · doublons</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">SHA-256</span>
+            <span class="stack-v">Vérification des doublons sur le contenu complet</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">190 tests JUnit</span>
+            <span class="stack-v">JVM + Robolectric 4.15.1 (SDK 35)</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Zéro dépendance à l'exécution</span>
+            <span class="stack-v">Pas d'AndroidX · pas de Material · pas de lib JSON</span>
+          </div>
+        </div>
+
+        <div class="specs-bar" aria-label="Chiffres du build">
+          <span><em>Package</em> fr.gestionnaire.fichiers</span>
+          <span><em>Version</em> 1.7 (8)</span>
+          <span><em>Android</em> 8.0+ · minSdk 26</span>
+          <span><em>Cible</em> SDK 36</span>
+          <span><em>APK</em> 807 241 octets</span>
+          <span><em>Signature</em> APK v2 + v3 · RSA 4096</span>
+        </div>
+
+        <div class="release-note reveal">
+          <span class="release-tag">Points clés</span>
+          <p>Un seul exécuteur E/S avec jetons d'annulation gère la navigation, la recherche, la corbeille, les doublons et les ZIP. L'index de stockage en mémoire précalcule les compteurs par catégorie, la répartition par type, les 15 plus gros fichiers et les noms normalisés pour la recherche, tandis que les favoris et les fichiers récents sont validés hors du thread principal puis mis en cache.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section id="download" class="section section-download">
+      <div class="container download-grid">
+        <div class="download-copy">
+          <p class="eyebrow">Téléchargement</p>
+          <h2>Essayez Gestionnaire.</h2>
+          <p class="section-lead">Version 1.7 — APK de version signé pour Android 8.0 et plus, 807 241 octets (0,8 Mo) seulement. Tout tourne sur votre téléphone.</p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/download/v1.7/gestionnaire-1.7.apk" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Télécharger l'APK
+              <span class="btn-meta">0,8 Mo</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener">
+              Notes de version
+              <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+            </a>
+          </div>
+
+          <p class="fineprint">
+            <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+            <span>Le dépôt est public, libre à inspecter, compiler et auditer. L'APK est hébergé sur GitHub Releases ; Android vous demande d'autoriser l'installation depuis votre navigateur ou votre gestionnaire de fichiers la première fois.</span>
+          </p>
+
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>Téléchargez l'APK sur votre téléphone</strong>
+                <p>Ouvrez la page de version sur votre téléphone ou votre ordinateur et récupérez <code>gestionnaire-1.7.apk</code> — moins d'un mégaoctet.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <strong>Autorisez l'installation depuis cette application</strong>
+                <p>La première fois, Android ouvre le réglage « Installer des applications inconnues » pour votre navigateur ou votre gestionnaire de fichiers. Autorisez, revenez en arrière et touchez le fichier téléchargé.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <strong>Accordez l'accès au stockage au premier lancement</strong>
+                <p>Android 11+ ouvre l'écran système « Accès à tous les fichiers » avec une explication. Une fois accordé, votre stockage interne et votre carte SD apparaissent sur l'écran d'accueil.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <aside class="download-card reveal">
+          <div class="download-card-head">
+            <img src="../assets/logo.svg" width="52" height="52" alt="">
+            <div>
+              <strong>Gestionnaire 1.7</strong>
+              <span>APK de version · Android 8.0+</span>
+            </div>
+          </div>
+
+          <dl class="fact-list">
+            <div><dt>Package</dt><dd><code>fr.gestionnaire.fichiers</code></dd></div>
+            <div><dt>Version</dt><dd><code>1.7</code> <span class="dim">(versionCode 8)</span></dd></div>
+            <div><dt>Android min.</dt><dd>Android 8.0 · API 26</dd></div>
+            <div><dt>SDK cible</dt><dd>API 36</dd></div>
+            <div><dt>Taille du fichier</dt><dd>807 241 octets</dd></div>
+            <div><dt>Signature</dt><dd>RSA 4096 · APK Signature Scheme v2 + v3</dd></div>
+            <div class="fact-sha">
+              <dt>SHA-256</dt>
+              <dd>
+                <code class="sha">0a1ee98e05264a86096e3d439ce2ec573d051375a93857f18d5020fafe8eea5d</code>
+                <button class="copy-btn" type="button" data-copy="0a1ee98e05264a86096e3d439ce2ec573d051375a93857f18d5020fafe8eea5d" data-label="Empreinte copiée" data-fail="Échec de la copie — sélectionnez le texte manuellement" aria-label="Copier l'empreinte SHA-256">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
+                </button>
+              </dd>
+            </div>
+          </dl>
+
+          <a class="btn btn-secondary download-card-link" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+            Voir le dépôt sur GitHub
+            <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+          </a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="container faq-wrap">
+        <header class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2>Bon à savoir.</h2>
+        </header>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Gestionnaire est-il vraiment 100 % hors ligne ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Oui. L'APK ne demande pas la permission INTERNET, si bien qu'Android bloque toute socket réseau au niveau du système. Aucune fonction FTP, SMB, WebDAV ou cloud, aucune télémétrie : l'index, la corbeille, les favoris, les fichiers récents et les réglages restent dans le stockage de votre téléphone.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Quelles versions d'Android sont prises en charge ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>D'Android 8.0 (API 26) à Android 16 (API 36). Sur Android 11 et plus, l'accès au stockage utilise <code>MANAGE_EXTERNAL_STORAGE</code> ; Android 8 à 10 utilisent les permissions historiques de lecture / écriture. L'écran d'accueil explique pourquoi cet accès est nécessaire et ouvre les réglages système.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Comment les doublons sont-ils détectés et supprimés ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Les candidats sont regroupés par taille, puis par une empreinte rapide, et enfin confirmés par un SHA-256 complet. Seuls les contenus strictement identiques sont regroupés ; les fichiers cachés et vides sont ignorés et chaque chemin canonique n'est compté qu'une fois. La copie la plus ancienne reste décochée par défaut, cocher la dernière copie restante d'un groupe est bloqué, et le déplacement vers la corbeille est refusé s'il devait vider un groupe. Les doublons partent dans la corbeille de 30 jours plutôt que d'être supprimés directement.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Peut-on récupérer un fichier après l'avoir supprimé ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Oui, pendant 30 jours. Chaque suppression déplace l'élément dans la corbeille interne de l'application, d'où il peut être restauré à son emplacement d'origine (un nom unique est utilisé en cas de conflit) ou supprimé définitivement. Les éléments sont purgés automatiquement au bout de 30 jours, et vous pouvez vider la corbeille manuellement à tout moment.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Quelles archives peut-il ouvrir ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Gestionnaire crée des archives ZIP via un fichier temporaire <code>.part</code> et extrait les fichiers ZIP avec une visionneuse intégrée qui gère les cases à cocher et la sélection par dossier entier. L'extraction est protégée contre le zip slip. Les fichiers RAR, 7z et tar sont reconnus comme archives mais ne sont pas extraits, et le chiffrement d'archive n'est pas pris en charge.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Pourquoi l'APK est-il si petit ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Parce qu'il ne contient aucune bibliothèque tierce à l'exécution — ni AndroidX, ni Material Components, ni parseur JSON externe. L'interface est écrite à la main sur le framework Android dans une seule Activity, et la version release est minifiée. Résultat : 807 241 octets, environ 0,8 Mo.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Y a-t-il un thème clair ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Non. Gestionnaire propose un seul thème sombre, « Graphite doux », avec un contraste renforcé pour le texte tertiaire et les boutons principaux, des cibles tactiles de 48 dp et des descriptions TalkBack sur les boutons d'icônes. L'interface est en français.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Pourquoi les captures sont-elles des maquettes ? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Les PNG sont des reproductions HTML/CSS haute fidélité de l'interface 1.7, rendues avec Chrome headless depuis <code>docs/mockups/gestionnaire-mockup.html</code> et construites à partir de la vraie palette, des icônes vectorielles et des libellés français de l'application. Aucun appareil ni émulateur n'était connecté : ce sont des aperçus représentatifs ; tous les noms de fichiers, compteurs et dates sont des données fictives.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Gestionnaire — retour en haut">
+          <img src="../assets/logo.svg" width="38" height="38" alt="">
+          <span class="brand-name">Gestionnaire</span>
+        </a>
+        <p>Vos fichiers, au calme et bien rangés. Gestionnaire de fichiers Android 100 % local, écrit en Kotlin, avec une interface française et le thème « Graphite doux ».</p>
+        <div class="footer-pills">
+          <span class="pill">v1.7</span>
+          <span class="pill">fr.gestionnaire.fichiers</span>
+          <span class="pill">Android 8.0+</span>
+        </div>
+      </div>
+
+      <div class="footer-col">
+        <h4>Explorer</h4>
+        <a href="#features">Fonctionnalités</a>
+        <a href="#screenshots">Captures</a>
+        <a href="#privacy">Confidentialité</a>
+        <a href="#stack">Sous le capot</a>
+        <a href="#faq">FAQ</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Projet</h4>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">Dépôt GitHub</a>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener">Version 1.7</a>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers#screenshots" target="_blank" rel="noopener">Galerie du README</a>
+        <a href="../mockups/gestionnaire-mockup.html">Galerie de maquettes</a>
+        <a href="../index.html" hreflang="en" lang="en">English version</a>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <span>© 2026 Gestionnaire · Gestionnaire de fichiers Android 100 % local.</span>
+      <span class="footer-fine">Captures : rendus de maquette représentatifs de l'interface 1.7.</span>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="Visionneuse de captures">
+    <div class="lightbox-inner">
+      <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Fermer la visionneuse">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Capture précédente">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-img" alt="">
+        <figcaption>
+          <span class="lightbox-count" id="lightbox-count">1 / 6</span>
+          <strong id="lightbox-title"></strong>
+          <span id="lightbox-caption"></span>
+        </figcaption>
+      </figure>
+      <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Capture suivante">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+  </dialog>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

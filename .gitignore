@@ -1,0 +1,15 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+# Signing secrets: keep them out of the repository.
+keystore.properties
+keystore/
+# Release artifacts are built locally and not versioned.
+dist/
+*.apk
+*.aab

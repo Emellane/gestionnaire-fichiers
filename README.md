@@ -1,0 +1,271 @@
+# Gestionnaire — Local-only Android File Manager
+
+Native Android file manager written in Kotlin, with a French UI and a clean dark theme.
+It keeps the essentials of Samsung's "Mes fichiers" (tested on Galaxy A15 5G, Android 15 / One UI 7)
+and works **exclusively offline**: no network permission, no FTP/SMB/cloud, no ads, and no
+third-party runtime dependencies (only the Android framework and Kotlin; `org.json` is used
+only by JVM tests in place of the `android.jar` stub).
+
+- Display name: **Gestionnaire**
+- Application ID: `fr.gestionnaire.fichiers`
+- Version: `1.7` (versionCode `8`)
+- Min SDK: Android 8.0 (API 26) — Target SDK: Android 16 (API 36)
+
+## Theme
+
+Single dark theme **"Graphite doux"** (soft graphite) with pastel accents: graphite background
+`#1A1C22`, surfaces `#262A33` / `#30343F`, champagne light text `#F4F0E8`, champagne accent
+`#E0C08A` (primary buttons use `#E0C08A` with dark text `#1E1B16`), and desaturated pastel
+category colors (sage, lavender, dusty pink, soft sky blue, amber, peach, mist).
+The launcher icon uses the champagne folder on `#20232A`.
+
+## Features
+
+### Home
+
+- **Recents**: the last opened files (max 30), with a clearable history.
+- **Categories**: Images, Videos, Audio, Documents, Downloads, APK, Archives, with counts
+  and colored tiles.
+- **Storage**: usage gauges per volume (internal storage + SD card).
+- **Storage analysis**: breakdown by type, largest files, and **duplicates**
+  (fast fingerprint followed by full SHA-256; copies are moved to the trash).
+
+### Duplicates (safeguards)
+
+- Only files with **strictly identical content** (full SHA-256) are grouped together;
+  hidden and empty files and folders are ignored, and the same file is never counted twice
+  (deduplication by canonical path).
+- The actual size is read from disk (a stale index is harmless), and a file modified during
+  reading is discarded.
+- **At least one copy always remains in place per group**: the oldest copy (likely the
+  original) is kept by default, and checking the last unchecked copy of a group is blocked.
+  Moving to the 30-day restorable trash is also refused for safety if a group were to become
+  fully selected.
+
+### Navigation and organization
+
+- Folder navigation with **breadcrumbs**, sorting (name, date, size, type; ascending/descending;
+  folders always first), **list or grid view**.
+- **Default sort: modification date, newest first** (received or modified files at the top,
+  e.g. a new APK), with **date and time** shown on each row (`22 déc. 2026 à 14:35`).
+  Sort mode is configurable from the Plus menu or Settings.
+- **Search** across all storage or the current folder, case-, accent- and ligature-insensitive
+  (`œ` → `oe`). The magnifier is available from every main tab (Home, Favorites, Storage, Trash),
+  the folder browser and category screens. Input is debounced by 150 ms and filtering/sorting
+  runs off the UI thread.
+- **Pull to refresh**: pulling down any file list or scrollable screen (Home, Favorites,
+  Storage, browser, categories, search, recents, trash, analysis, duplicates, ZIP viewer,
+  settings) reloads storage and the index, then refreshes the displayed files.
+- **Accessibility**: content descriptions on icon buttons for TalkBack, 48 dp touch targets,
+  reinforced contrast for tertiary text and primary buttons.
+- **Multi-selection** (long press): Share, Copy, Move, Delete, Plus
+  (Rename, Details, Favorites, Compress to ZIP, Extract, Open with).
+- Create folders, rename, copy/move/paste (internal clipboard), share, open with another app,
+  details (size, date, path…).
+- **Favorites**, **hidden files** (display option), **settings**.
+
+### Trash (30 days)
+
+- Every deletion moves the item to an internal trash folder
+  (`filesDir/trash/data`, index `filesDir/trash/index.json`).
+- Restore to the original location (using a unique name on conflict), delete permanently,
+  empty the trash, and automatic purge after 30 days.
+- Items in the same directory tree are never duplicated (a selected ancestor hides its
+  descendants).
+
+### ZIP archives
+
+- **Compress** one or more selected items to `.zip` (the archive being written is never
+  included in itself, and writing goes through a temporary `.part` file).
+- **Extract**: built-in entry viewer (checkboxes, all selected by default, folder toggle
+  selects/deselects a whole folder) with extraction to a unique subfolder
+  (`name/` or `name (1)/`) and protection against "zip slip" path traversal.
+- RAR / 7z / tar… archives are recognized as archives but **are not extracted**
+  (ZIP extraction only).
+
+### Opening files
+
+- `.zip` files open in the built-in viewer; other files go through an internal read-only
+  `content://` provider (`FileShareProvider`, authority `fr.gestionnaire.fichiers.files`)
+  for "Open with" and "Share".
+- APK files can be opened for installation (`REQUEST_INSTALL_PACKAGES` permission; system
+  "Install unknown apps" screen when needed).
+
+## What the app intentionally does not do
+
+- **No network access**: no `INTERNET` permission, no network browser, no FTP/SMB/WebDAV/cloud.
+  Remote provider code does not exist.
+- No RAR/7z extraction, no archive encryption.
+- No light theme (single dark theme).
+
+## Permissions
+
+| Permission | Purpose |
+|---|---|
+| `MANAGE_EXTERNAL_STORAGE` | Android 11+: read and modify all storage (internal + SD card). The home screen explains why and opens the system settings. |
+| `READ_EXTERNAL_STORAGE` (maxSdk 32) / `WRITE_EXTERNAL_STORAGE` (maxSdk 29) | Android 8 to 10. |
+| `REQUEST_INSTALL_PACKAGES` | Install an APK chosen from the file manager. |
+
+`android:allowBackup="false"`, `usesCleartextTraffic="false"`, and no other permission.
+
+## Build and test
+
+Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
+
+```powershell
+cd gestionnaire-fichiers
+.\gradlew.bat --console=plain testReleaseUnitTest   # 190 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain assembleRelease
+```
+
+> The project path may contain non-ASCII characters (e.g. "Projet par défaut"): when it does,
+> `app/build.gradle.kts` automatically relocates build outputs to
+> `%TEMP%\gestionnaire-fichiers-build\GestionnaireFichiers\app`.
+> The release APK is then written to `outputs\apk\release\app-release.apk` inside that
+> relocated build directory.
+
+`dist/` and release APKs are intentionally ignored by Git; publish them as release assets if
+needed.
+
+### Release signing
+
+- Keystore: `keystore/release.jks` (PKCS12, RSA 4096, alias `gestionnaire`).
+- Secrets: `keystore.properties` (not versioned; both `keystore.properties` and `keystore/` are
+  in `.gitignore`).
+- APK schemes: **v2 + v3** (verified with `apksigner verify`).
+- Certificate SHA-256 fingerprint: `d0296f93900ec2f0d4bb0a1dbce9f01662570853d5a92738c8ccd5e4af390410`.
+
+Updates must be signed with the same keystore.
+
+### Optional: upload a build to a device
+
+`tools/ftp_phone.py` is a small explicit-FTPS uploader for a phone running DroidServer Pro
+(or any FTPS server). It reads its configuration from environment variables and contains no
+credentials:
+
+```powershell
+$env:PHONE_FTP_HOST = "<phone-ip>"
+$env:PHONE_FTP_PORT = "2121"
+$env:PHONE_FTP_USER = "<user>"
+$env:PHONE_FTP_PASSWORD = "<password>"
+python tools\ftp_phone.py put app-release.apk GestionnaireFichiers-1.7.apk
+```
+
+## Architecture
+
+```
+app/src/main/java/fr/gestionnaire/fichiers/
+├── MainActivity.kt          single activity, fully programmatic UI, actions
+├── Navigation.kt            pure navigation stack (Dest, Navigator, codec, path remapping)
+├── model/Models.kt          FileEntry, StorageRoot, ScanIndex, TrashEntry, ZipEntryInfo…
+├── core/
+│   ├── FileTypes.kt         categories, MIME types, Downloads detection
+│   ├── Formatters.kt        French size and date formatting (thread-safe formats)
+│   ├── Names.kt             validation, unique names, archive names, relative paths
+│   ├── EntrySort.kt         sorting and comparators (folders first, precomputed collation keys)
+│   ├── TextMatch.kt         case/accent/ligature normalization
+│   ├── TrashPolicy.kt       30-day retention policy
+│   ├── TrashStore.kt        trash (move, restore, purge)
+│   ├── ZipUtils.kt          creation, listing, safe extraction (zip slip protection)
+│   ├── FileOps.kt           recursive copy/move/delete
+│   ├── DuplicatesFinder.kt  duplicates (size → fast fingerprint → SHA-256)
+│   ├── DuplicateSelection.kt safe selection (one copy kept per group)
+│   ├── IndexQueries.kt      index queries (categories, search, analysis)
+│   ├── IndexStats.kt        precomputed per-index aggregates (categories, breakdown, top 15, normalized names)
+│   ├── Storage.kt           volumes, NIO scanner (attributes + DirectoryStream, symlinks/dedup by fileKey), in-memory index
+│   ├── EntryTexts.kt        pure labels and subtitles (thread-safe formatted counts)
+│   ├── LocalEntries.kt      NIO local entries (folder listing, favorites and recents validated in one attribute read)
+│   ├── EntryPresenceCache.kt off-thread validated favorites/recents memory cache (index invalidation token)
+│   └── Prefs.kt             settings, favorites, recents (in-memory cache synchronized with SharedPreferences)
+├── share/FileShareProvider.kt  read-only content:// provider for "Open with" / "Share"
+└── ui/
+    ├── Ui.kt                "Graphite doux" palette, components, dialogs, progress bars
+    ├── Dialogs.kt           specialized dialogs (item details, sort selection)
+    ├── Widgets.kt           view factories (cards, tiles, rows, breadcrumbs, permission screen)
+    ├── PullRefreshLayout.kt native pull-to-refresh gesture (no AndroidX)
+    ├── EntryAdapter.kt      list/grid adapter (rows with subtitles computed on demand)
+    └── MiscAdapters.kt      trash, ZIP and duplicates adapters (precomputed/cached metadata)
+```
+
+- Single activity, `ListView`/`GridView` + `BaseAdapter`, edge-to-edge with insets.
+- File operations run on a single IO executor; results are posted back to the main thread with
+  cancellation tokens (navigation, search, trash, duplicates, ZIP). Search input is coalesced
+  (150 ms) and filtering/sorting/formatting run on the IO executor.
+- The in-memory storage index (`Android` and `.thumbnails` folders excluded) is invalidated
+  after every write and rebuilt on demand. Its aggregates (counts and lists per category,
+  type breakdown, top 15 largest files, normalized names for search) are precomputed once at
+  build time. Scanning uses NIO (`Files.readAttributes` and `Files.newDirectoryStream`): one
+  attribute read per entry, symlinks followed without loops, and duplicate folders/roots
+  detected with `fileKey()`.
+- Preferences (display, sort, favorites, recents) are cached in memory and kept in sync with
+  `SharedPreferences` (app writes and system listener); sort settings are read in a single call.
+  Validating whether favorites and recents still exist runs off the main thread, once per list
+  version and per index invalidation; UI renders then read the result from memory.
+- No third-party library in the APK: no AndroidX, no Material Components, no external JSON.
+  JVM tests use `org.json` and Robolectric (`testImplementation` only);
+  `android.useAndroidX=true` in `gradle.properties` is required only by the Robolectric test
+  runtime and adds no AndroidX dependency to the app.
+
+## Tests
+
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 190 JUnit 4 tests:
+
+- `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
+  sorting (precomputed-key equivalence with the comparator for all modes and directions),
+  accent-insensitive search (fast normalization equivalent on ASCII and Unicode), 30-day rule,
+  ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive), file
+  operations (unique names, copy/move into itself refused), duplicates (content, hidden/empty
+  files, large files with common prefix, same path counted once, stale index size, oldest copy
+  kept, "one copy remains" safeguard), index queries (precomputed aggregate equivalence with
+  reference semantics: empty index, single entry, folders only, all hidden, equal sizes,
+  limits beyond top 15, scoped search and synthetic index);
+- `DestCodecTest.kt`, `PathRemapTest.kt`: screen codec (tab bounds, search containing `:`,
+  unknown categories) and path remapping (neighboring prefixes preserved);
+- `PrefsLogicTest.kt`: default sort migration (v0/v1 → date descending, v2 preserved), favorites/
+  recents JSON (invalid entries ignored), capped recents merge;
+- `EntryTextsTest.kt`, `LocalEntriesTest.kt`: pure presentation texts (volume labels, file/folder
+  subtitles, French counts, bounded percentages), adapter rows (`EntryRow`: full/compact
+  subtitles computed on demand) and NIO local entries (files, folders, hidden items, existing
+  favorites in order, recents without duplicates or folders);
+- `StorageScannerTest.kt`: exact equivalence of the NIO scanner with the legacy `File.listFiles()`
+  traversal on a temporary tree (entries, sizes, dates, order), nested/duplicate/missing roots in
+  both orders, `DirectoryStream`/`listFiles` ordering, and symbolic links (files, folders, loops,
+  broken links). The symbolic-link tests are skipped when the OS does not allow creating them
+  (Windows without privilege);
+- `EntryPresenceCacheTest.kt`: validated favorites/recents cache (single load per version and
+  token, no disk read on the calling thread, stale result filtered, revalidation after
+  invalidation, loader failure, favorites subtitle call counter);
+- `TrashFilesTest.kt`: trash on a temporary folder (move, deduplicated ancestor, cleaned
+  orphans, corrupted index, 30-day purge, restore with renamed conflict);
+- `ShareAccessTest.kt`: allowed share roots (volumes, trash, app-owned external folder only),
+  rejection of neighboring paths and `..` traversal;
+- `FileOpsStreamTest.kt`: block stream copy (integrity, streams left open);
+- `PaletteConsistencyTest.kt`: `Ui.kt` ("Graphite doux" theme) alignment with `colors.xml`
+  and absence of literal colors in `themes.xml`;
+- `NavigatorTest.kt`: pure navigation stack (push/pop, tab switching, Home/Close back behavior,
+  state restore with invalid entries ignored, path remapping);
+- `DialogsRobolectricTest.kt`, `MainActivityRobolectricTest.kt`, `PrefsAndroidTest.kt`,
+  `TrashStoreAndroidTest.kt`, `FileShareProviderAndroidTest.kt`, `StorageAndroidTest.kt`,
+  `RobolectricSmokeTest.kt`: Android tests under Robolectric 4.15.1 (`sdk=35`) — details and
+  sort dialogs, real SharedPreferences and sort migration, in-memory cache consistency after
+  mutations and raw writes/clear, Android trash facade, `content://` provider (URIs, read-only,
+  allowlist, refused write operations), `MainActivity` flows (permission screen, Home, settings,
+  sort dialog and order inversion, new folder with duplicate validation, rename with validation
+  then favorites/recents remapping, delete to trash then restore, navigation, state save/restore,
+  tabs, 150 ms debounced search with filtered results, asynchronous display of validated
+  favorites/recents), and volumes/scanner/index (exclusions, hidden files, `IndexStore` cache and
+  refresh).
+
+Robolectric and `org.json` are declared as `testImplementation` only.
+`app/src/test/resources/robolectric.properties` pins `sdk=35` to use the locally available
+Android 15 jar.
+
+## Known limitations
+
+- APK installation and execution on a physical device are not automated (no ADB device
+  connected); validation relies on the release build, JVM tests, and verification of the APK
+  signature and manifest permissions.
+- The launcher icon is a generic adaptive vector (folder) without a bitmap image.
+- Search covers file and folder names, not file contents.
+- Empty and hidden files are ignored by duplicate detection; only strictly identical contents
+  (size + fast fingerprint + full SHA-256) are grouped.

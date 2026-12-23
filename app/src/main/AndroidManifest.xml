@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Application 100 % locale : AUCUNE permission réseau (pas d'INTERNET).
+        - Android 11+ : « Accès à tous les fichiers » (MANAGE_EXTERNAL_STORAGE) pour
+          parcourir et gérer le stockage interne et la carte SD.
+        - Android 8 à 10 : lecture/écriture du stockage externe.
+        - Android 12+ : autoriser l'installation d'un APK choisi depuis le gestionnaire.
+    -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!--
+        requestLegacyExternalStorage n'est lu que par Android 10 (API 29) : il permet
+        l'accès historique au stockage externe sur cette version (ignoré dès Android 11).
+        allowBackup="false" désactive les sauvegardes ; dataExtractionRules couvre Android 12+.
+    -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Gestionnaire"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Gestionnaire"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Fournisseur interne de fichiers (content://) pour « Ouvrir avec » et « Partager ».
+            Non exporté : seuls les URI explicitement accordés par l'application sont lisibles.
+        -->
+        <provider
+            android:name=".share.FileShareProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+
+</manifest>

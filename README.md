@@ -11,6 +11,10 @@ only by JVM tests in place of the `android.jar` stub).
 - Version: `1.7` (versionCode `8`)
 - Min SDK: Android 8.0 (API 26) — Target SDK: Android 16 (API 36)
 
+**Website:** [emellane.github.io/gestionnaire-fichiers](https://emellane.github.io/gestionnaire-fichiers/) ·
+[French version](https://emellane.github.io/gestionnaire-fichiers/fr/) — bilingual showcase and download page
+(source: [`docs/index.html`](docs/index.html), [`docs/fr/index.html`](docs/fr/index.html)).
+
 ## Screenshots
 
 ![Gestionnaire overview — representative mockup renders](docs/screenshots/overview.png)

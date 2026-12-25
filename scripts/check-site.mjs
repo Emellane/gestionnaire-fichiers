@@ -145,15 +145,18 @@ if (apkFlag !== -1 && process.argv[apkFlag + 1]) {
   apkPath = path.resolve(process.argv[apkFlag + 1]);
   check(fs.existsSync(apkPath), `APK not found: ${apkPath}`);
 } else if (version) {
-  const candidate = path.join(root, "dist", `gestionnaire-${version}.apk`);
-  if (fs.existsSync(candidate)) apkPath = candidate;
+  const candidates = [
+    path.join(root, "dist", `gestionnaire-${version}.apk`),
+    path.join(root, "dist", `GestionnaireFichiers-${version}.apk`),
+  ];
+  apkPath = candidates.find((candidate) => fs.existsSync(candidate)) || null;
 }
 
 if (apkPath && fs.existsSync(apkPath) && version) {
   const data = fs.readFileSync(apkPath);
   const actualSize = String(data.length);
   const actualSha = crypto.createHash("sha256").update(data).digest("hex");
-  check(!Number.isNaN(size) && actualSize === size,
+  check(!Number.isNaN(size) && Number(actualSize) === size,
     `APK size mismatch: pages say ${size} bytes, ${path.basename(apkPath)} is ${actualSize} bytes`);
   check(sha === actualSha,
     `APK SHA-256 mismatch: pages say ${sha}, ${path.basename(apkPath)} is ${actualSha}`);

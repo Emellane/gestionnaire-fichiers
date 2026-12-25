@@ -179,7 +179,7 @@ The bilingual site is plain static HTML/CSS/JS served by GitHub Pages from `docs
 
 - `docs/index.html` (English) and `docs/fr/index.html` (French), sharing `docs/styles.css`
   and `docs/app.js`;
-- `docs/screenshots/` (rendered mockups), `docs/mockups/`, `docs/assets/` (SVG icons);
+- `docs/screenshots/` (rendered mockups), `docs/mockups/`, `docs/assets/` (favicons and SVG icons);
 - `docs/sitemap.xml`, `docs/robots.txt`; the mobile navigation collapses below 1100 px
   (`matchMedia` in `app.js` must stay in sync with the `@media` rule in `styles.css`).
 
@@ -188,8 +188,9 @@ HTTPS links with `noopener noreferrer`, release facts across both pages):
 
 ```powershell
 node scripts\check-site.mjs
-# also compare against a local release APK when available:
-node scripts\check-site.mjs --apk dist\gestionnaire-1.7.apk
+# also compare against a local release APK when available (auto-detected in dist/,
+# either gestionnaire-<version>.apk or GestionnaireFichiers-<version>.apk):
+node scripts\check-site.mjs --apk dist\GestionnaireFichiers-1.7.apk
 ```
 
 The same script runs in CI on pushes and pull requests touching the site

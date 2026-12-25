@@ -328,3 +328,9 @@ Android 15 jar.
 - Search covers file and folder names, not file contents.
 - Empty and hidden files are ignored by duplicate detection; only strictly identical contents
   (size + fast fingerprint + full SHA-256) are grouped.
+
+## License
+
+Released under the [MIT License](LICENSE) (`Copyright (c) 2026 Emellane`). You may use, copy,
+modify and redistribute the app and its source code, including commercially, provided the
+copyright notice and permission notice are kept in all copies or substantial portions.

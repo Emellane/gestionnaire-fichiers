@@ -93,6 +93,7 @@ for (const [lang, page] of Object.entries(pages)) {
     try {
       const data = JSON.parse(ldMatch[1]);
       check(data["@type"] === "SoftwareApplication", `${lang}: JSON-LD @type should be SoftwareApplication`);
+      check(data.license === "https://opensource.org/licenses/MIT", `${lang}: JSON-LD license should point to the MIT license`);
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(src);
       check(!!canonical && data.url === canonical[1], `${lang}: JSON-LD url does not match the canonical URL`);
     } catch (err) {
@@ -100,6 +101,9 @@ for (const [lang, page] of Object.entries(pages)) {
     }
   }
 }
+
+// --- repository license ---
+check(fs.existsSync(path.join(root, "LICENSE")), "LICENSE file is missing at the repository root");
 
 // --- English/French parity ---
 const onlyEn = [...ids.en].filter((id) => !ids.fr.has(id));

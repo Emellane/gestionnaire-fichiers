@@ -193,8 +193,10 @@ node scripts\check-site.mjs
 node scripts\check-site.mjs --apk dist\GestionnaireFichiers-1.7.apk
 ```
 
-The same script runs in CI on pushes and pull requests touching the site
-(`.github/workflows/site-check.yml`).
+The same script can run in CI via `.github/workflows/site-check.yml`. The workflow is
+currently manual-only (`workflow_dispatch`) because GitHub-hosted runners are unavailable on
+the account; the commented `push`/`pull_request` triggers can be restored once they work
+again.
 
 ### Website release checklist
 

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://emellane.github.io/gestionnaire-fichiers/sitemap.xml

@@ -2,9 +2,12 @@
 (function () {
   "use strict";
 
+  var isFrench = (document.documentElement.lang || "en").toLowerCase().indexOf("fr") === 0;
   var header = document.querySelector(".site-header");
   var navToggle = document.getElementById("nav-toggle");
   var nav = document.getElementById("primary-nav");
+  /* Keep in sync with the nav breakpoint in styles.css. */
+  var narrowNav = window.matchMedia ? window.matchMedia("(max-width: 1100px)") : null;
 
   /* Sticky header state */
   function updateHeader() {
@@ -15,18 +18,30 @@
   window.addEventListener("scroll", updateHeader, { passive: true });
 
   /* Mobile navigation */
-  function setNav(open) {
+  function navIsOpen() {
+    return !!header && header.classList.contains("nav-open");
+  }
+
+  function setNav(open, options) {
     if (!header || !navToggle) return;
+    var opts = options || {};
+    var wasOpen = navIsOpen();
     header.classList.toggle("nav-open", open);
     navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    var openLabel = navToggle.getAttribute("data-label-open") || "Open navigation";
-    var closeLabel = navToggle.getAttribute("data-label-close") || "Close navigation";
+    var openLabel = navToggle.getAttribute("data-label-open") || (isFrench ? "Ouvrir la navigation" : "Open navigation");
+    var closeLabel = navToggle.getAttribute("data-label-close") || (isFrench ? "Fermer la navigation" : "Close navigation");
     navToggle.setAttribute("aria-label", open ? closeLabel : openLabel);
+    /* When the menu opens, the toggle is after the menu in the DOM: move focus
+       to the first link so Tab walks through the menu, not the page content. */
+    if (open && !wasOpen && opts.focusFirst && nav) {
+      var firstLink = nav.querySelector("a");
+      if (firstLink) firstLink.focus();
+    }
   }
 
   if (navToggle && header) {
     navToggle.addEventListener("click", function () {
-      setNav(!header.classList.contains("nav-open"));
+      setNav(!navIsOpen(), { focusFirst: true });
     });
 
     if (nav) {
@@ -38,18 +53,37 @@
     }
 
     document.addEventListener("click", function (event) {
-      if (!header.classList.contains("nav-open")) return;
+      if (!navIsOpen()) return;
       if (header.contains(event.target)) return;
       setNav(false);
     });
 
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && header.classList.contains("nav-open")) {
+      if (event.key === "Escape" && navIsOpen()) {
         setNav(false);
         navToggle.focus();
       }
     });
+
+    /* Close the menu when the viewport becomes wide enough for the inline nav. */
+    if (narrowNav) {
+      var onNavBreakpoint = function (event) {
+        if (!event.matches) setNav(false);
+      };
+      if (narrowNav.addEventListener) narrowNav.addEventListener("change", onNavBreakpoint);
+      else if (narrowNav.addListener) narrowNav.addListener(onNavBreakpoint);
+    }
   }
+
+  /* Keep the current section when switching language */
+  document.querySelectorAll(".lang-switch a").forEach(function (link) {
+    link.addEventListener("click", function () {
+      var hash = window.location.hash;
+      if (!hash) return;
+      var base = (link.getAttribute("href") || "").split("#")[0];
+      link.setAttribute("href", base + hash);
+    });
+  });
 
   /* Toast + copy to clipboard */
   var toastTimer = null;
@@ -60,6 +94,7 @@
       el.className = "toast";
       el.setAttribute("role", "status");
       el.setAttribute("aria-live", "polite");
+      el.setAttribute("aria-atomic", "true");
       document.body.appendChild(el);
     }
     el.textContent = message;
@@ -100,20 +135,18 @@
   }
 
   document.querySelectorAll("[data-copy]").forEach(function (button) {
+    var resetTimer = null;
     button.addEventListener("click", function () {
       var text = button.getAttribute("data-copy") || "";
-      var label = button.getAttribute("data-label") || "Copied to clipboard";
-      var failMessage = button.getAttribute("data-fail") || "Copy failed — select the text manually";
-      var span = button.querySelector("span");
-      var original = span ? span.textContent : "";
+      var label = button.getAttribute("data-label") || (isFrench ? "Copié dans le presse-papiers" : "Copied to clipboard");
+      var failMessage = button.getAttribute("data-fail") || (isFrench ? "Échec de la copie — sélectionnez le texte manuellement" : "Copy failed — select the text manually");
       copyText(text, function (ok) {
         toast(ok ? label + (text.length > 22 ? " — " + text.slice(0, 22) + "…" : "") : failMessage);
         if (!ok) return;
         button.classList.add("copied");
-        if (span) span.textContent = "Copied";
-        window.setTimeout(function () {
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(function () {
           button.classList.remove("copied");
-          if (span) span.textContent = original;
         }, 1800);
       });
     });
@@ -155,17 +188,20 @@
   var prevBtn = document.getElementById("lightbox-prev");
   var nextBtn = document.getElementById("lightbox-next");
   var current = 0;
+  var lightboxReady =
+    !!lightbox && !!lightboxImg &&
+    typeof lightbox.showModal === "function" && typeof lightbox.close === "function";
 
-  if (cards.length && lightbox && lightboxImg && typeof lightbox.showModal === "function") {
+  if (cards.length && lightboxReady) {
     function show(index) {
       current = (index + cards.length) % cards.length;
       var card = cards[current];
       var thumb = card.querySelector("img");
       lightboxImg.src = card.getAttribute("data-shot") || "";
       lightboxImg.alt = thumb ? thumb.alt : "";
-      lightboxTitle.textContent = card.getAttribute("data-title") || "";
-      lightboxCaption.textContent = card.getAttribute("data-caption") || "";
-      lightboxCount.textContent = (current + 1) + " / " + cards.length;
+      if (lightboxTitle) lightboxTitle.textContent = card.getAttribute("data-title") || "";
+      if (lightboxCaption) lightboxCaption.textContent = card.getAttribute("data-caption") || "";
+      if (lightboxCount) lightboxCount.textContent = (current + 1) + " / " + cards.length;
     }
 
     function openLightbox(index) {
@@ -184,9 +220,9 @@
       });
     });
 
-    closeBtn.addEventListener("click", closeLightbox);
-    prevBtn.addEventListener("click", function () { show(current - 1); });
-    nextBtn.addEventListener("click", function () { show(current + 1); });
+    if (closeBtn) closeBtn.addEventListener("click", closeLightbox);
+    if (prevBtn) prevBtn.addEventListener("click", function () { show(current - 1); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { show(current + 1); });
 
     lightbox.addEventListener("click", function (event) {
       var target = event.target;
@@ -208,9 +244,31 @@
       }
     });
 
+    /* Horizontal swipe on touch screens */
+    var touchStartX = null;
+    lightbox.addEventListener("touchstart", function (event) {
+      if (event.touches.length !== 1) return;
+      touchStartX = event.touches[0].clientX;
+    }, { passive: true });
+    lightbox.addEventListener("touchend", function (event) {
+      if (touchStartX === null || !event.changedTouches.length) return;
+      var dx = event.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) < 50) return;
+      show(dx < 0 ? current + 1 : current - 1);
+    }, { passive: true });
+
     lightbox.addEventListener("close", function () {
       document.documentElement.classList.remove("lightbox-open");
       if (cards[current]) cards[current].focus({ preventScroll: true });
+    });
+  } else if (cards.length) {
+    /* No <dialog> support: open the full-size screenshot in a new tab instead. */
+    cards.forEach(function (card) {
+      card.addEventListener("click", function () {
+        var shot = card.getAttribute("data-shot");
+        if (shot) window.open(shot, "_blank", "noopener");
+      });
     });
   }
 })();

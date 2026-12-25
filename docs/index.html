@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Gestionnaire — Local-only Android file manager</title>
-  <meta name="description" content="A calm, dark-themed file manager for Android with a French interface: folders, categories, ZIP archives, 30-day trash, storage analysis and SHA-256 duplicate detection. No network permission, no ads, no third-party runtime libraries.">
+  <meta name="description" content="A calm, dark Android file manager with a French interface: folders, categories, ZIP archives, 30-day trash, storage analysis and SHA-256 duplicate detection.">
   <meta name="theme-color" content="#1A1C22">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gestionnaire">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Gestionnaire — Your files, calm and in order.">
@@ -15,13 +17,39 @@
   <meta property="og:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Gestionnaire 1.7 overview: a dark graphite interface with six app screens">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gestionnaire — Your files, calm and in order.">
+  <meta name="twitter:description" content="Local-only Android file manager in Kotlin. Dark “Graphite doux” theme, French UI, 30-day trash, ZIP archives, SHA-256 duplicates. No INTERNET permission, no ads.">
+  <meta name="twitter:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png">
+  <meta name="twitter:image:alt" content="Gestionnaire 1.7 overview: a dark graphite interface with six app screens">
   <link rel="canonical" href="https://emellane.github.io/gestionnaire-fichiers/">
   <link rel="alternate" hreflang="en" href="https://emellane.github.io/gestionnaire-fichiers/">
   <link rel="alternate" hreflang="fr" href="https://emellane.github.io/gestionnaire-fichiers/fr/">
   <link rel="alternate" hreflang="x-default" href="https://emellane.github.io/gestionnaire-fichiers/">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <script>document.documentElement.classList.add("js");</script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Gestionnaire",
+    "description": "Local-only Android file manager in Kotlin with a French interface.",
+    "url": "https://emellane.github.io/gestionnaire-fichiers/",
+    "downloadUrl": "https://github.com/Emellane/gestionnaire-fichiers/releases/download/v1.7/gestionnaire-1.7.apk",
+    "softwareVersion": "1.7",
+    "operatingSystem": "Android 8.0+",
+    "applicationCategory": "UtilitiesApplication",
+    "inLanguage": "fr",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "EUR"
+    },
+    "screenshot": "https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png"
+  }
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -70,12 +98,12 @@
       </nav>
 
       <div class="nav-actions">
-        <a class="btn btn-ghost btn-sm btn-hide-sm" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">
+        <a class="btn btn-ghost btn-sm btn-hide-sm" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener noreferrer">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
           <span>GitHub</span>
         </a>
         <div class="lang-switch" role="group" aria-label="Language">
-          <span class="active" aria-current="true">EN</span>
+          <span class="active" aria-current="page">EN</span>
           <a href="fr/index.html" hreflang="fr" lang="fr" aria-label="Afficher le site en français">FR</a>
         </div>
         <a class="btn btn-primary btn-sm header-dl" href="#download">
@@ -90,7 +118,7 @@
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-glow" aria-hidden="true"></div>
@@ -101,7 +129,7 @@
           <h1 id="hero-title">Your files,<br><span class="grad">calm and in order.</span></h1>
           <p class="lead">
             Gestionnaire is a native Android file manager that browses, organizes, zips and cleans up your
-            storage entirely on your phone. A dark <strong>“Graphite doux”</strong> theme, a French interface,
+            storage entirely on your phone. A dark <strong lang="fr">“Graphite doux”</strong> theme, a French interface,
             <strong>no network permission</strong>, no ads, no account — and not a single third-party runtime library.
           </p>
 
@@ -125,7 +153,7 @@
             <li class="dim">Free, no account</li>
           </ul>
 
-          <div class="perm-card" aria-label="Permissions declared by the release APK">
+          <div class="perm-card" role="group" aria-label="Permissions declared by the release APK">
             <div class="perm-head">
               <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="perm-title">Permissions declared by the release APK</span>
@@ -277,11 +305,11 @@
         <header class="section-head">
           <p class="eyebrow">Product tour</p>
           <h2>Designed in the dark.</h2>
-          <p class="section-lead">Six screens in the “Graphite doux” palette: graphite surfaces, a champagne accent and desaturated pastel categories — generous spacing, 48 dp touch targets and French labels throughout.</p>
+          <p class="section-lead">Six screens in the <span lang="fr">“Graphite doux”</span> palette: graphite surfaces, a champagne accent and desaturated pastel categories — generous spacing, 48 dp touch targets and French labels throughout.</p>
         </header>
 
         <div class="shot-grid">
-          <button class="shot-card reveal" type="button" data-shot="screenshots/home.png" data-title="Home" data-caption="Recents, category tiles with counts, storage gauges and maintenance tools.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/home.png" data-title="Home" aria-label="Open screenshot: Home" data-caption="Recents, category tiles with counts, storage gauges and maintenance tools.">
             <span class="shot-frame"><img src="screenshots/home.png" alt="Home screen: recent files, category tiles for images, videos, audio, documents, downloads, APK and archives, plus storage gauges" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">01</span>
@@ -290,7 +318,7 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="screenshots/browser.png" data-title="Folder browser" data-caption="Date-sorted list, breadcrumb chips and the full-width “Nouveau dossier” action.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/browser.png" data-title="Folder browser" aria-label="Open screenshot: Folder browser" data-caption="Date-sorted list, breadcrumb chips and the full-width new folder action.">
             <span class="shot-frame"><img src="screenshots/browser.png" alt="Folder browser screen showing the Documents folder, breadcrumbs, files sorted by date and a new folder button" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">02</span>
@@ -299,7 +327,7 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="screenshots/storage.png" data-title="Storage" data-caption="Per-volume usage for internal storage and the removable SD card.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/storage.png" data-title="Storage" aria-label="Open screenshot: Storage" data-caption="Per-volume usage for internal storage and the removable SD card.">
             <span class="shot-frame"><img src="screenshots/storage.png" alt="Storage screen with usage gauges for internal storage and an SD card" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">03</span>
@@ -308,7 +336,7 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="screenshots/analysis.png" data-title="Storage analysis" data-caption="Indexed size overview, breakdown by file type and the largest files, with shortcuts to duplicates.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/analysis.png" data-title="Storage analysis" aria-label="Open screenshot: Storage analysis" data-caption="Indexed size overview, breakdown by file type and the largest files, with shortcuts to duplicates.">
             <span class="shot-frame"><img src="screenshots/analysis.png" alt="Storage analysis screen with total indexed size, file and folder counts, size by type and the largest files" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">04</span>
@@ -317,7 +345,7 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="screenshots/duplicates.png" data-title="Duplicates" data-caption="SHA-256 duplicate groups with one copy kept by default, a reclaim summary and the delete bar.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/duplicates.png" data-title="Duplicates" aria-label="Open screenshot: Duplicates" data-caption="SHA-256 duplicate groups with one copy kept by default, a reclaim summary and the delete bar.">
             <span class="shot-frame"><img src="screenshots/duplicates.png" alt="Duplicate files screen with groups of identical files, kept copies, selected duplicates and reclaimable space" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">05</span>
@@ -326,7 +354,7 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="screenshots/trash.png" data-title="Trash" data-caption="Deleted items kept for 30 days, each with its own expiry countdown and restore action.">
+          <button class="shot-card reveal" type="button" data-shot="screenshots/trash.png" data-title="Trash" aria-label="Open screenshot: Trash" data-caption="Deleted items kept for 30 days, each with its own expiry countdown and restore action.">
             <span class="shot-frame"><img src="screenshots/trash.png" alt="Trash screen listing deleted items with their remaining retention time and restore buttons" width="1080" height="2400" loading="lazy"></span>
             <span class="shot-meta">
               <span class="shot-num">06</span>
@@ -375,7 +403,7 @@
           </ul>
         </div>
 
-        <aside class="vault-card reveal" aria-label="Manifest audit summary">
+        <section class="vault-card reveal" aria-label="Manifest audit summary">
           <div class="vault-head">
             <span class="vault-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
             <div>
@@ -425,7 +453,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
             <p><strong>Nothing else is declared.</strong> Green switches mark abilities the app does not have; gold switches mark the permissions it actually needs to manage files and install an APK you pick.</p>
           </div>
-        </aside>
+        </section>
       </div>
     </section>
 
@@ -473,7 +501,7 @@
           </div>
         </div>
 
-        <div class="specs-bar" aria-label="Build facts">
+        <div class="specs-bar" role="group" aria-label="Build facts">
           <span><em>Package</em> fr.gestionnaire.fichiers</span>
           <span><em>Version</em> 1.7 (8)</span>
           <span><em>Android</em> 8.0+ · minSdk 26</span>
@@ -498,12 +526,12 @@
           <p class="section-lead">Version 1.7 — signed release APK for Android 8.0 and newer, just 807,241 bytes (0.8 MB). Everything runs on your phone.</p>
 
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/download/v1.7/gestionnaire-1.7.apk" target="_blank" rel="noopener">
+            <a class="btn btn-primary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/download/v1.7/gestionnaire-1.7.apk" target="_blank" rel="noopener noreferrer">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
               Download APK
               <span class="btn-meta">0.8 MB</span>
             </a>
-            <a class="btn btn-secondary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener">
+            <a class="btn btn-secondary btn-lg" href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener noreferrer">
               Release notes
               <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
             </a>
@@ -539,7 +567,7 @@
           </ol>
         </div>
 
-        <aside class="download-card reveal">
+        <section class="download-card reveal" aria-label="Download">
           <div class="download-card-head">
             <img src="assets/logo.svg" width="52" height="52" alt="">
             <div>
@@ -566,12 +594,12 @@
             </div>
           </dl>
 
-          <a class="btn btn-secondary download-card-link" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">
+          <a class="btn btn-secondary download-card-link" href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener noreferrer">
             <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
             View repository on GitHub
             <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
           </a>
-        </aside>
+        </section>
       </div>
     </section>
 
@@ -611,12 +639,12 @@
 
           <details class="faq-item">
             <summary>Why is the APK so small? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-            <p>Because it contains no third-party runtime libraries — no AndroidX, no Material Components, no external JSON parser. The interface is handwritten on the Android framework in a single Activity, and the release build is minified. The result is 807,241 bytes, about 0.8 MB.</p>
+            <p>Because it contains no third-party runtime libraries — no AndroidX, no Material Components, no external JSON parser. The interface is handwritten on the Android framework in a single Activity. The result is 807,241 bytes, about 0.8 MB.</p>
           </details>
 
           <details class="faq-item">
             <summary>Is there a light theme? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-            <p>No. Gestionnaire ships a single dark theme, “Graphite doux”, with reinforced contrast for tertiary text and primary buttons, 48 dp touch targets and TalkBack content descriptions on icon buttons. The interface is in French.</p>
+            <p>No. Gestionnaire ships a single dark theme, <span lang="fr">“Graphite doux”</span>, with reinforced contrast for tertiary text and primary buttons, 48 dp touch targets and TalkBack content descriptions on icon buttons. The interface is in French.</p>
           </details>
 
           <details class="faq-item">
@@ -635,7 +663,7 @@
           <img src="assets/logo.svg" width="38" height="38" alt="">
           <span class="brand-name">Gestionnaire</span>
         </a>
-        <p>Your files, calm and in order. Local-only Android file manager built in Kotlin, with a French interface and the “Graphite doux” theme.</p>
+        <p>Your files, calm and in order. Local-only Android file manager built in Kotlin, with a French interface and the <span lang="fr">“Graphite doux”</span> theme.</p>
         <div class="footer-pills">
           <span class="pill">v1.7</span>
           <span class="pill">fr.gestionnaire.fichiers</span>
@@ -644,7 +672,7 @@
       </div>
 
       <div class="footer-col">
-        <h4>Explore</h4>
+        <h3>Explore</h3>
         <a href="#features">Features</a>
         <a href="#screenshots">Screenshots</a>
         <a href="#privacy">Privacy</a>
@@ -653,10 +681,10 @@
       </div>
 
       <div class="footer-col">
-        <h4>Project</h4>
-        <a href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener">GitHub repository</a>
-        <a href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener">Release v1.7</a>
-        <a href="https://github.com/Emellane/gestionnaire-fichiers#screenshots" target="_blank" rel="noopener">README gallery</a>
+        <h3>Project</h3>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers/releases/tag/v1.7" target="_blank" rel="noopener noreferrer">Release v1.7</a>
+        <a href="https://github.com/Emellane/gestionnaire-fichiers#screenshots" target="_blank" rel="noopener noreferrer">README gallery</a>
         <a href="mockups/gestionnaire-mockup.html">Mockup gallery</a>
         <a href="fr/index.html" hreflang="fr" lang="fr">Site en français</a>
       </div>
@@ -664,7 +692,7 @@
 
     <div class="container footer-bottom">
       <span>© 2026 Gestionnaire · Local-only Android file manager.</span>
-      <span class="footer-fine">Screenshots are representative mockup renders of the 1.7 UI.</span>
+      <span>Screenshots are representative mockup renders of the 1.7 UI.</span>
     </div>
   </footer>
 
@@ -690,6 +718,8 @@
       </button>
     </div>
   </dialog>
+
+  <div class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script src="app.js" defer></script>
 </body>

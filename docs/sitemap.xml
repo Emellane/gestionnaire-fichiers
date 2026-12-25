@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://emellane.github.io/gestionnaire-fichiers/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://emellane.github.io/gestionnaire-fichiers/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://emellane.github.io/gestionnaire-fichiers/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://emellane.github.io/gestionnaire-fichiers/"/>
+  </url>
+  <url>
+    <loc>https://emellane.github.io/gestionnaire-fichiers/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://emellane.github.io/gestionnaire-fichiers/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://emellane.github.io/gestionnaire-fichiers/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://emellane.github.io/gestionnaire-fichiers/"/>
+  </url>
+</urlset>

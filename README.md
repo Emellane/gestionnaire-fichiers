@@ -172,6 +172,44 @@ $env:PHONE_FTP_PASSWORD = "<password>"
 python tools\ftp_phone.py put app-release.apk GestionnaireFichiers-1.7.apk
 ```
 
+## Showcase website
+
+The bilingual site is plain static HTML/CSS/JS served by GitHub Pages from `docs/`
+(no build step, no runtime dependencies, no external requests):
+
+- `docs/index.html` (English) and `docs/fr/index.html` (French), sharing `docs/styles.css`
+  and `docs/app.js`;
+- `docs/screenshots/` (rendered mockups), `docs/mockups/`, `docs/assets/` (SVG icons);
+- `docs/sitemap.xml`, `docs/robots.txt`; the mobile navigation collapses below 1100 px
+  (`matchMedia` in `app.js` must stay in sync with the `@media` rule in `styles.css`).
+
+Static sanity checks (ids, anchors, local files, EN/FR parity, static live region, JSON-LD,
+HTTPS links with `noopener noreferrer`, release facts across both pages):
+
+```powershell
+node scripts\check-site.mjs
+# also compare against a local release APK when available:
+node scripts\check-site.mjs --apk dist\gestionnaire-1.7.apk
+```
+
+The same script runs in CI on pushes and pull requests touching the site
+(`.github/workflows/site-check.yml`).
+
+### Website release checklist
+
+1. Bump the version, APK size and SHA-256 in **both** `docs/index.html` and
+   `docs/fr/index.html` (download links, specs, `brand-ver`, JSON-LD), then run
+   `node scripts\check-site.mjs --apk <path-to-apk>`.
+2. Check both pages in a browser at 320, 360, 390, 900, 901, 1100, 1101, 1280 and 1440 px:
+   no horizontal scroll, inline navigation intact at 1101 px and above, toggle menu below
+   1100 px (focus moves to the first link, Escape closes and returns focus, resizing to
+   desktop closes it), lightbox (Escape, arrows, backdrop click, swipe, focus return), and
+   language switch preserving the current section hash.
+3. Run an axe-core scan on both pages at desktop and mobile widths (zero violations
+   expected, including colour contrast on `--muted` text).
+4. Regenerate the screenshots with `python docs/mockups/generate_mockups.py` if the app UI
+   or mockup copy changed.
+
 ## Architecture
 
 ```

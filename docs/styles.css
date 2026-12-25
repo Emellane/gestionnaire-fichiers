@@ -30,7 +30,7 @@
 
   --text: #f4f0e8;
   --text2: #b7b5ae;
-  --muted: #8b8c92;
+  --muted: #95969c;
 
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
@@ -50,6 +50,7 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header-h) + 18px);
   scrollbar-color: var(--border) transparent;
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -283,12 +284,6 @@ html.lightbox-open {
   white-space: nowrap;
 }
 
-.pill-gold {
-  background: var(--gold-soft);
-  box-shadow: inset 0 0 0 1px rgba(224, 192, 138, 0.24);
-  color: var(--gold);
-}
-
 .pill-sage {
   background: var(--sage-soft);
   box-shadow: inset 0 0 0 1px rgba(143, 201, 170, 0.24);
@@ -406,6 +401,7 @@ html.lightbox-open {
   color: var(--text2);
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   transition: color .2s ease, background-color .2s ease;
 }
 
@@ -1169,13 +1165,6 @@ html.lightbox-open {
   font-size: 12px;
 }
 
-.mockup-note a {
-  color: var(--gold);
-  text-decoration: underline;
-  text-decoration-color: rgba(224, 192, 138, 0.4);
-  text-underline-offset: 3px;
-}
-
 /* --------------------------------------------------------------------------
    Privacy
    -------------------------------------------------------------------------- */
@@ -1842,7 +1831,7 @@ html.lightbox-open {
   gap: 10px;
 }
 
-.footer-col h4 {
+.footer-col h3 {
   margin-bottom: 4px;
   color: var(--muted);
   font-family: var(--mono);
@@ -1876,10 +1865,6 @@ html.lightbox-open {
   font-size: 12.5px;
 }
 
-.footer-fine {
-  color: #767982;
-}
-
 /* --------------------------------------------------------------------------
    Lightbox
    -------------------------------------------------------------------------- */
@@ -1887,6 +1872,7 @@ html.lightbox-open {
 dialog.lightbox {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -1938,6 +1924,7 @@ dialog.lightbox[open] {
   width: auto;
   max-width: min(100%, 540px);
   max-height: calc(100vh - 190px);
+  max-height: calc(100dvh - 190px);
   border-radius: 24px;
   background: var(--recessed);
   box-shadow:
@@ -2027,30 +2014,9 @@ dialog.lightbox[open] {
    Responsive
    -------------------------------------------------------------------------- */
 
-@media (max-width: 1024px) {
-  .feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stack-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stat:nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .stat:nth-child(n + 3) {
-    border-top: 1px solid var(--border-subtle);
-  }
-}
-
-@media (max-width: 900px) {
+/* The inline navigation needs about 1100px in both languages; below that it
+   collapses into the toggle menu (keep in sync with app.js). */
+@media (max-width: 1100px) {
   .nav {
     position: absolute;
     top: calc(var(--header-h) - 6px);
@@ -2103,7 +2069,32 @@ dialog.lightbox[open] {
   .nav-actions {
     margin-left: auto;
   }
+}
 
+@media (max-width: 1024px) {
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stack-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: 900px) {
   .hero-grid,
   .security-grid,
   .download-grid {
@@ -2299,6 +2290,7 @@ dialog.lightbox[open] {
   .lightbox-figure img {
     max-width: calc(100vw - 104px);
     max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 200px);
     border-radius: 18px;
   }
 
@@ -2349,6 +2341,30 @@ dialog.lightbox[open] {
 @media (max-width: 340px) {
   .hero-copy h1 {
     font-size: 34px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Forced colors and print
+   -------------------------------------------------------------------------- */
+
+@media (forced-colors: active) {
+  .hero-copy h1 .grad {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+@media print {
+  .site-header {
+    position: static;
+  }
+
+  .js .reveal,
+  .js .reveal.in {
+    opacity: 1;
+    translate: none;
   }
 }
 

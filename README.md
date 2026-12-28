@@ -138,7 +138,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 199 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 201 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -229,7 +229,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 │   ├── FileTypes.kt         categories, MIME types, Downloads detection
 │   ├── Formatters.kt        French size and date formatting (thread-safe formats)
 │   ├── Names.kt             validation, unique names, archive names, relative paths
-│   ├── EntrySort.kt         sorting and comparators (folders first, precomputed collation keys)
+│   ├── EntrySort.kt         sorting and comparators (folders first, precomputed case/accent/ligature-folded keys)
 │   ├── TextMatch.kt         case/accent/ligature normalization
 │   ├── TrashPolicy.kt       30-day retention policy
 │   ├── TrashStore.kt        trash (move, restore, purge)
@@ -281,10 +281,12 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 199 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 201 JUnit 4 tests:
 
 - `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
-  sorting (precomputed-key equivalence with the comparator for all modes and directions),
+  sorting (folded name/extension keys ignoring case, accents and ligatures without `Collator`,
+  type extension then name, path tie-breaker, precomputed-key equivalence with the comparator
+  for all modes and directions),
   accent-insensitive search (fast normalization equivalent on ASCII and Unicode), 30-day rule,
   ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive), file
   operations (unique names, copy/move into itself refused), duplicates (content, hidden/empty

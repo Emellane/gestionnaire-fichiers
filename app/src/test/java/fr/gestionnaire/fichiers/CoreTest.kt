@@ -266,6 +266,55 @@ class EntrySortTest {
     }
 
     @Test
+    fun foldedNameSortIgnoresCaseAccentsAndLigatures() {
+        val coeur = entry("Cœur.txt")
+        val ecole = entry("ÉCOLE.txt")
+        val eclair = entry("eclair.txt")
+        val chat = entry("Chât.txt")
+        val zebre = entry("zèbre.txt")
+        val aether = entry("Æther.txt")
+        val expected = listOf(aether, chat, coeur, eclair, ecole, zebre)
+        val input = listOf(zebre, ecole, coeur, chat, aether, eclair)
+
+        assertEquals(expected, input.sortedWith(EntrySort.comparator(SortMode.NAME, true)))
+        assertEquals(expected, EntrySort.sorted(input, SortMode.NAME, true) { it })
+        assertEquals(
+            expected.reversed(),
+            EntrySort.sorted(input, SortMode.NAME, false) { it },
+        )
+
+        // Clés repliées identiques (casse, accent, ligature) : départage stable par le chemin.
+        val upper = entry("Cœur.txt", path = "/b/Cœur.txt")
+        val lower = entry("coeur.txt", path = "/a/coeur.txt")
+        assertEquals(
+            listOf(lower, upper),
+            EntrySort.sorted(listOf(upper, lower), SortMode.NAME, true) { it },
+        )
+        assertEquals(
+            listOf(lower, upper),
+            listOf(upper, lower).sortedWith(EntrySort.comparator(SortMode.NAME, true)),
+        )
+    }
+
+    @Test
+    fun foldedTypeSortComparesExtensionsCaseInsensitivelyThenName() {
+        val jpgB = entry("b.JPG")
+        val jpgA = entry("a.jpg")
+        val png = entry("z.PNG")
+        val txt = entry("m.TxT")
+        val input = listOf(txt, png, jpgB, jpgA)
+
+        val expected = listOf(jpgA, jpgB, png, txt)
+        assertEquals(expected, input.sortedWith(EntrySort.comparator(SortMode.TYPE, true)))
+        assertEquals(expected, EntrySort.sorted(input, SortMode.TYPE, true) { it })
+        // En ordre inverse, les extensions restent le critère principal et les noms suivent.
+        assertEquals(
+            listOf(txt, png, jpgB, jpgA),
+            EntrySort.sorted(input, SortMode.TYPE, false) { it },
+        )
+    }
+
+    @Test
     fun fastSortMatchesComparatorForAllModesAndDirections() {
         val names = listOf(
             "alpha", "Alpha", "ALPHA", "école", "École", "eclair", "éclair", "ÉCLAIR",

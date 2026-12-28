@@ -14,14 +14,15 @@
   <meta property="og:title" content="Gestionnaire — Vos fichiers, au calme et bien rangés.">
   <meta property="og:description" content="Gestionnaire de fichiers Android 100 % local, écrit en Kotlin. Thème sombre « Graphite doux », interface française, corbeille 30 jours, archives ZIP, doublons SHA-256. Aucune permission INTERNET, sans publicité, zéro bibliothèque tierce.">
   <meta property="og:url" content="https://emellane.github.io/gestionnaire-fichiers/fr/">
-  <meta property="og:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png">
+  <meta property="og:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.jpg">
+  <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Aperçu de Gestionnaire 1.7 : six écrans de l'application dans un thème graphite sombre">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Gestionnaire — Vos fichiers, au calme et bien rangés.">
   <meta name="twitter:description" content="Gestionnaire de fichiers Android 100 % local, écrit en Kotlin. Thème sombre « Graphite doux », interface française, corbeille 30 jours, archives ZIP, doublons SHA-256.">
-  <meta name="twitter:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png">
+  <meta name="twitter:image" content="https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.jpg">
   <meta name="twitter:image:alt" content="Aperçu de Gestionnaire 1.7 : six écrans de l'application dans un thème graphite sombre">
   <link rel="canonical" href="https://emellane.github.io/gestionnaire-fichiers/fr/">
   <link rel="alternate" hreflang="en" href="https://emellane.github.io/gestionnaire-fichiers/">
@@ -50,7 +51,7 @@
       "price": "0",
       "priceCurrency": "EUR"
     },
-    "screenshot": "https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.png"
+    "screenshot": "https://emellane.github.io/gestionnaire-fichiers/screenshots/overview.jpg"
   }
   </script>
   <link rel="stylesheet" href="../styles.css">
@@ -180,13 +181,13 @@
             <div class="float-chip chip-c" aria-hidden="true">Corbeille 30 jours</div>
 
             <figure class="phone phone-a">
-              <img src="../screenshots/duplicates.png" alt="Écran Doublons&nbsp;: groupes SHA-256, copies conservées et espace récupérable" width="1080" height="2400">
+              <img src="../screenshots/duplicates-540.webp" srcset="../screenshots/duplicates-360.webp 360w, ../screenshots/duplicates-540.webp 540w" sizes="(max-width: 600px) 130px, (max-width: 900px) 178px, 205px" alt="Écran Doublons&nbsp;: groupes SHA-256, copies conservées et espace récupérable" width="1080" height="2400">
             </figure>
             <figure class="phone phone-b">
-              <img src="../screenshots/home.png" alt="Écran d'accueil de Gestionnaire&nbsp;: fichiers récents, catégories et jauges de stockage" width="1080" height="2400" fetchpriority="high">
+              <img src="../screenshots/home-540.webp" srcset="../screenshots/home-360.webp 360w, ../screenshots/home-540.webp 540w" sizes="(max-width: 600px) 160px, (max-width: 900px) 225px, 253px" alt="Écran d'accueil de Gestionnaire&nbsp;: fichiers récents, catégories et jauges de stockage" width="1080" height="2400" fetchpriority="high">
             </figure>
             <figure class="phone phone-c">
-              <img src="../screenshots/browser.png" alt="Écran du navigateur de dossiers&nbsp;: documents triés par date" width="1080" height="2400">
+              <img src="../screenshots/browser-540.webp" srcset="../screenshots/browser-360.webp 360w, ../screenshots/browser-540.webp 540w" sizes="(max-width: 600px) 130px, (max-width: 900px) 178px, 205px" alt="Écran du navigateur de dossiers&nbsp;: documents triés par date" width="1080" height="2400">
             </figure>
           </div>
         </div>
@@ -313,8 +314,8 @@
         </header>
 
         <div class="shot-grid">
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/home.png" data-title="Accueil" aria-label="Ouvrir la capture&nbsp;: Accueil" data-caption="Fichiers récents, catégories avec compteurs, jauges de stockage et outils d'entretien.">
-            <span class="shot-frame"><img src="../screenshots/home.png" alt="Écran d'accueil&nbsp;: fichiers récents, catégories images, vidéos, audio, documents, téléchargements, APK et archives, jauges de stockage" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/home-1080.webp" data-title="Accueil" aria-label="Ouvrir la capture&nbsp;: Accueil" data-caption="Fichiers récents, catégories avec compteurs, jauges de stockage et outils d'entretien.">
+            <span class="shot-frame"><img src="../screenshots/home-540.webp" srcset="../screenshots/home-360.webp 360w, ../screenshots/home-540.webp 540w, ../screenshots/home-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran d'accueil&nbsp;: fichiers récents, catégories images, vidéos, audio, documents, téléchargements, APK et archives, jauges de stockage" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">01</span>
               <span class="shot-name">Accueil</span>
@@ -322,8 +323,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/browser.png" data-title="Navigateur de dossiers" aria-label="Ouvrir la capture&nbsp;: Navigateur de dossiers" data-caption="Liste triée par date, fil d'Ariane et bouton «&nbsp;Nouveau dossier&nbsp;» pleine largeur.">
-            <span class="shot-frame"><img src="../screenshots/browser.png" alt="Écran du navigateur de dossiers&nbsp;: dossier Documents, fil d'Ariane, fichiers triés par date et bouton Nouveau dossier" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/browser-1080.webp" data-title="Navigateur de dossiers" aria-label="Ouvrir la capture&nbsp;: Navigateur de dossiers" data-caption="Liste triée par date, fil d'Ariane et bouton «&nbsp;Nouveau dossier&nbsp;» pleine largeur.">
+            <span class="shot-frame"><img src="../screenshots/browser-540.webp" srcset="../screenshots/browser-360.webp 360w, ../screenshots/browser-540.webp 540w, ../screenshots/browser-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran du navigateur de dossiers&nbsp;: dossier Documents, fil d'Ariane, fichiers triés par date et bouton Nouveau dossier" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">02</span>
               <span class="shot-name">Navigateur de dossiers</span>
@@ -331,8 +332,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/storage.png" data-title="Stockage" aria-label="Ouvrir la capture&nbsp;: Stockage" data-caption="Utilisation par volume&nbsp;: stockage interne et carte SD amovible.">
-            <span class="shot-frame"><img src="../screenshots/storage.png" alt="Écran Stockage avec les jauges d'utilisation du stockage interne et de la carte SD" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/storage-1080.webp" data-title="Stockage" aria-label="Ouvrir la capture&nbsp;: Stockage" data-caption="Utilisation par volume&nbsp;: stockage interne et carte SD amovible.">
+            <span class="shot-frame"><img src="../screenshots/storage-540.webp" srcset="../screenshots/storage-360.webp 360w, ../screenshots/storage-540.webp 540w, ../screenshots/storage-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran Stockage avec les jauges d'utilisation du stockage interne et de la carte SD" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">03</span>
               <span class="shot-name">Stockage</span>
@@ -340,8 +341,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/analysis.png" data-title="Analyse du stockage" aria-label="Ouvrir la capture&nbsp;: Analyse du stockage" data-caption="Vue d'ensemble indexée, répartition par type de fichier et plus gros fichiers, avec un raccourci vers les doublons.">
-            <span class="shot-frame"><img src="../screenshots/analysis.png" alt="Écran Analyse du stockage&nbsp;: taille totale indexée, nombre de fichiers et dossiers, répartition par type et plus gros fichiers" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/analysis-1080.webp" data-title="Analyse du stockage" aria-label="Ouvrir la capture&nbsp;: Analyse du stockage" data-caption="Vue d'ensemble indexée, répartition par type de fichier et plus gros fichiers, avec un raccourci vers les doublons.">
+            <span class="shot-frame"><img src="../screenshots/analysis-540.webp" srcset="../screenshots/analysis-360.webp 360w, ../screenshots/analysis-540.webp 540w, ../screenshots/analysis-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran Analyse du stockage&nbsp;: taille totale indexée, nombre de fichiers et dossiers, répartition par type et plus gros fichiers" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">04</span>
               <span class="shot-name">Analyse du stockage</span>
@@ -349,8 +350,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/duplicates.png" data-title="Doublons" aria-label="Ouvrir la capture&nbsp;: Doublons" data-caption="Groupes de doublons SHA-256 avec une copie conservée par défaut, récapitulatif d'espace récupérable et barre de suppression.">
-            <span class="shot-frame"><img src="../screenshots/duplicates.png" alt="Écran Doublons&nbsp;: groupes de fichiers identiques, copies conservées, doublons cochés et espace récupérable" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/duplicates-1080.webp" data-title="Doublons" aria-label="Ouvrir la capture&nbsp;: Doublons" data-caption="Groupes de doublons SHA-256 avec une copie conservée par défaut, récapitulatif d'espace récupérable et barre de suppression.">
+            <span class="shot-frame"><img src="../screenshots/duplicates-540.webp" srcset="../screenshots/duplicates-360.webp 360w, ../screenshots/duplicates-540.webp 540w, ../screenshots/duplicates-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran Doublons&nbsp;: groupes de fichiers identiques, copies conservées, doublons cochés et espace récupérable" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">05</span>
               <span class="shot-name">Doublons</span>
@@ -358,8 +359,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="../screenshots/trash.png" data-title="Corbeille" aria-label="Ouvrir la capture&nbsp;: Corbeille" data-caption="Éléments supprimés conservés 30 jours, chacun avec son compte à rebours et son action de restauration.">
-            <span class="shot-frame"><img src="../screenshots/trash.png" alt="Écran Corbeille&nbsp;: éléments supprimés avec leur temps de conservation restant et boutons de restauration" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="../screenshots/trash-1080.webp" data-title="Corbeille" aria-label="Ouvrir la capture&nbsp;: Corbeille" data-caption="Éléments supprimés conservés 30 jours, chacun avec son compte à rebours et son action de restauration.">
+            <span class="shot-frame"><img src="../screenshots/trash-540.webp" srcset="../screenshots/trash-360.webp 360w, ../screenshots/trash-540.webp 540w, ../screenshots/trash-720.webp 720w" sizes="(max-width: 600px) 360px, (max-width: 900px) 45vw, 376px" alt="Écran Corbeille&nbsp;: éléments supprimés avec leur temps de conservation restant et boutons de restauration" width="1080" height="2400" loading="lazy" decoding="async"></span>
             <span class="shot-meta">
               <span class="shot-num">06</span>
               <span class="shot-name">Corbeille</span>
@@ -370,7 +371,7 @@
 
         <p class="mockup-note">
           <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-          <span>Ces images sont des maquettes HTML/CSS haute fidélité de l'interface 1.7, rendues en PNG par Chrome headless depuis la source autonome <code>docs/mockups/gestionnaire-mockup.html</code>. Aucun appareil ni émulateur Android n'était connecté&nbsp;: ce sont des aperçus représentatifs, pas des captures d'écran d'appareil, et tous les noms, compteurs et dates sont des données fictives. L'interface de l'application est en français.</span>
+          <span>Ces images sont des maquettes HTML/CSS haute fidélité de l'interface 1.7, rendues par Chrome headless depuis la source autonome <code>docs/mockups/gestionnaire-mockup.html</code> et exportées en WebP responsives 360/540/720/1080 px. Aucun appareil ni émulateur Android n'était connecté&nbsp;: ce sont des aperçus représentatifs, pas des captures d'écran d'appareil, et tous les noms, compteurs et dates sont des données fictives. L'interface de l'application est en français.</span>
         </p>
       </div>
     </section>

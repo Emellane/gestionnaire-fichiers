@@ -52,10 +52,14 @@ for (const [lang, page] of Object.entries(pages)) {
   check(missing.length === 0, `${lang}: anchors without target: ${missing.join(", ")}`);
   check(idList.length > 0, `${lang}: no ids found`);
 
-  // --- local files (pages, screenshots, stylesheet, script, icons) ---
+  // --- local files (pages, screenshots, srcset candidates, lightbox targets, stylesheet, script, icons) ---
   const refs = [...src.matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  const srcsetRefs = [...src.matchAll(/\ssrcset="([^"]+)"/g)].flatMap((m) =>
+    m[1].split(",").map((candidate) => candidate.trim().split(/\s+/)[0]).filter(Boolean));
+  const shotRefs = [...src.matchAll(/\sdata-shot="([^"]+)"/g)].map((m) => m[1]);
   const external = refs.filter((r) => /^https?:\/\//.test(r));
-  const local = refs.filter((r) => !/^(?:https?:|mailto:|data:|tel:)/.test(r) && !r.startsWith("#"));
+  const isLocalRef = (r) => !/^(?:https?:|mailto:|data:|tel:)/.test(r) && !r.startsWith("#");
+  const local = [...refs.filter(isLocalRef), ...srcsetRefs, ...shotRefs];
   const broken = [];
   for (const ref of local) {
     const clean = ref.split("#")[0].split("?")[0];
@@ -65,6 +69,19 @@ for (const [lang, page] of Object.entries(pages)) {
     else if (!clean.endsWith("/") && !fs.statSync(target).isFile()) broken.push(ref);
   }
   check(broken.length === 0, `${lang}: missing local files: ${broken.join(", ")}`);
+
+  // --- responsive screenshots: WebP srcset + sizes on all 9 images, 1080w lightbox targets ---
+  const imgTags = [...src.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+  const shotImgs = imgTags.filter((tag) => /\ssrc(?:set)?="[^"]*screenshots\//.test(tag));
+  check(shotImgs.length === 9, `${lang}: expected 9 screenshot images (3 hero + 6 cards), found ${shotImgs.length}`);
+  for (const tag of shotImgs) {
+    const src = /\ssrc="([^"]+)"/.exec(tag);
+    check(/\ssrcset="[^"]*screenshots\/[^"]+-360\.webp\s+360w/.test(tag) && /\ssizes="[^"]+"/.test(tag),
+      `${lang}: screenshot without WebP srcset/sizes: ${src ? src[1] : tag.slice(0, 60)}`);
+  }
+  check(!/screenshots\/[^"\s,]+\.png/i.test(src), `${lang}: page still references a PNG screenshot`);
+  check(shotRefs.length === 6 && shotRefs.every((r) => /screenshots\/[a-z]+-1080\.webp$/.test(r)),
+    `${lang}: expected 6 lightbox data-shot targets in 1080w WebP, found ${shotRefs.length}`);
 
   // --- external links ---
   const anchorTags = [...src.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]);
@@ -96,11 +113,38 @@ for (const [lang, page] of Object.entries(pages)) {
       check(data.license === "https://opensource.org/licenses/MIT", `${lang}: JSON-LD license should point to the MIT license`);
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(src);
       check(!!canonical && data.url === canonical[1], `${lang}: JSON-LD url does not match the canonical URL`);
+      const ogImage = /<meta property="og:image" content="([^"]+)">/.exec(src);
+      check(!!ogImage && data.screenshot === ogImage[1], `${lang}: JSON-LD screenshot should match og:image`);
     } catch (err) {
       check(false, `${lang}: JSON-LD is not valid JSON (${err.message})`);
     }
   }
+
+  // --- social / overview image ---
+  const og = /<meta property="og:image" content="([^"]+)">/.exec(src);
+  const ogType = /<meta property="og:image:type" content="([^"]+)">/.exec(src);
+  const twitterImage = /<meta name="twitter:image" content="([^"]+)">/.exec(src);
+  if (check(!!og, `${lang}: og:image is missing`)) {
+    const siteBase = "https://emellane.github.io/gestionnaire-fichiers/";
+    check(og[1] === `${siteBase}screenshots/overview.jpg`, `${lang}: og:image should point to screenshots/overview.jpg`);
+    check(!!ogType && ogType[1] === "image/jpeg", `${lang}: og:image:type should be image/jpeg`);
+    check(!!twitterImage && twitterImage[1] === og[1], `${lang}: twitter:image should match og:image`);
+    check(og[1].startsWith(siteBase) && fs.existsSync(path.join(docs, og[1].slice(siteBase.length))),
+      `${lang}: og:image file is missing: ${og[1]}`);
+  }
 }
+
+// --- screenshot assets: four WebP widths per screen, JPEG overview, no stale PNG ---
+const shotDir = path.join(docs, "screenshots");
+const shotSlugs = ["home", "browser", "storage", "analysis", "duplicates", "trash"];
+for (const slug of shotSlugs) {
+  for (const width of [360, 540, 720, 1080]) {
+    check(fs.existsSync(path.join(shotDir, `${slug}-${width}.webp`)), `screenshots: missing ${slug}-${width}.webp`);
+  }
+}
+check(fs.existsSync(path.join(shotDir, "overview.jpg")), "screenshots: missing overview.jpg");
+const pngLeft = fs.readdirSync(shotDir).filter((f) => /\.png$/i.test(f));
+check(pngLeft.length === 0, `screenshots: unexpected PNG files: ${pngLeft.join(", ")}`);
 
 // --- repository license ---
 check(fs.existsSync(path.join(root, "LICENSE")), "LICENSE file is missing at the repository root");

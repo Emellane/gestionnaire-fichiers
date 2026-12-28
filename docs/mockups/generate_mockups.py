@@ -5,8 +5,10 @@ The mockup is a self-contained HTML/CSS reproduction of the native Android UI:
 real colours and dimensions from ``Ui.kt`` / ``Widgets.kt``, icon path data
 read from ``app/src/main/res/drawable/ic_*.xml``, and the French copy of the
 app with fictional sample data. Chrome / Chromium / Edge (headless) renders
-the PNG files. No device or emulator is used, so the PNGs are representative
-mockup renders, not device screenshots.
+1080x2400 PNG masters, then Pillow exports responsive WebP variants
+(360/540/720/1080 px) for the website and README, plus a 1200x630 JPEG
+overview banner. No device or emulator is used, so the images are
+representative mockup renders, not device screenshots.
 """
 from __future__ import annotations
 
@@ -26,6 +28,9 @@ SCREENSHOT_DIR = REPO_ROOT / "docs" / "screenshots"
 MOCKUP_OUTPUT = SCRIPT_DIR / "gestionnaire-mockup.html"
 DRAWABLE_DIR = REPO_ROOT / "app" / "src" / "main" / "res" / "drawable"
 VERSION = "1.7"
+WEBP_WIDTHS = (360, 540, 720, 1080)
+WEBP_QUALITY = 80
+OVERVIEW_JPEG_QUALITY = 85
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
@@ -1020,13 +1025,13 @@ def gallery_page() -> str:
       <div>
         <div class="gal-kicker">Android · Local-only file manager</div>
         <h1>Gestionnaire <span>— UI Mockup</span></h1>
-        <p class="gal-lead">High-fidelity HTML/CSS reproduction of the <b>{VERSION}</b> interface: 360 × 800 dp screens, the “Graphite doux” dark palette, pastel category accents, the real vector icons and the real French UI copy. These mockups are rendered to produce the PNG previews used in the README.</p>
+        <p class="gal-lead">High-fidelity HTML/CSS reproduction of the <b>{VERSION}</b> interface: 360 × 800 dp screens, the “Graphite doux” dark palette, pastel category accents, the real vector icons and the real French UI copy. These mockups are rendered to produce the WebP previews used in the README and on the website.</p>
       </div>
     </div>
     <div class="gal-ver"><span class="dot"></span>v{VERSION} · minSdk 26</div>
   </div>
   <div class="gal-palette">{swatches}</div>
-  <div class="gal-note"><b>Source of truth:</b> every screen below is a self-contained HTML/CSS mockup generated from the app’s real theme (<code>Ui.kt</code>), dimensions, icon path data (<code>res/drawable/ic_*.xml</code>) and French screen copy. No device or emulator was attached: the PNG files in <code>docs/screenshots/</code> are headless-Chrome renders of these mockups and are representative previews. All file names, counts and dates are fictional sample data.</div>
+  <div class="gal-note"><b>Source of truth:</b> every screen below is a self-contained HTML/CSS mockup generated from the app’s real theme (<code>Ui.kt</code>), dimensions, icon path data (<code>res/drawable/ic_*.xml</code>) and French screen copy. No device or emulator was attached: the WebP files in <code>docs/screenshots/</code> are headless-Chrome renders of these mockups (1080 × 2400 masters exported at 360/540/720/1080 px) and are representative previews. All file names, counts and dates are fictional sample data.</div>
 </header>
 <main class="gal-grid">{''.join(mocks)}
 </main>
@@ -1211,10 +1216,44 @@ def render(
         raise SystemExit(f"Unexpected PNG size for {png_path.name}: {dw}x{dh}, expected {expected[0]}x{expected[1]}")
 
 
+def _require_pillow():
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - developer tooling
+        raise SystemExit("Pillow is required to export WebP/JPEG images: pip install pillow") from exc
+    return Image
+
+
+def export_webp_variants(png_path: Path, slug: str, Image) -> list[Path]:
+    """Export a 1080x2400 PNG master as 360/540/720/1080 px WebP files."""
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    written: list[Path] = []
+    with Image.open(png_path) as im:
+        rgb = im.convert("RGB")
+        for width in WEBP_WIDTHS:
+            height = round(rgb.height * width / rgb.width)
+            target = SCREENSHOT_DIR / f"{slug}-{width}.webp"
+            rgb.resize((width, height), resample).save(
+                target, "WEBP", quality=WEBP_QUALITY, method=6
+            )
+            written.append(target)
+    return written
+
+
+def export_overview_jpeg(png_path: Path, Image) -> Path:
+    """Export the 1200x630 overview PNG master as an optimised baseline JPEG."""
+    target = SCREENSHOT_DIR / "overview.jpg"
+    with Image.open(png_path) as im:
+        im.convert("RGB").save(
+            target, "JPEG", quality=OVERVIEW_JPEG_QUALITY, optimize=True, progressive=True
+        )
+    return target
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", help="Path to Chrome/Chromium/Edge executable")
-    parser.add_argument("--html-only", action="store_true", help="Only write the gallery HTML, skip PNG rendering")
+    parser.add_argument("--html-only", action="store_true", help="Only write the gallery HTML, skip image rendering")
     parser.add_argument("--skip-overview", action="store_true", help="Skip the 1200x630 overview banner")
     args = parser.parse_args()
 
@@ -1227,31 +1266,46 @@ def main() -> None:
     if args.html_only:
         return
 
+    Image = _require_pillow()
     browser = find_browser(args.browser)
     print(f"browser: {browser}")
     with tempfile.TemporaryDirectory(prefix="gestionnaire_mockup_", ignore_cleanup_errors=True) as tmp:
         tmp_dir = Path(tmp)
         render_dir = tmp_dir / "pages"
         render_dir.mkdir()
+        masters_dir = tmp_dir / "masters"
+        masters_dir.mkdir()
         profile_dir = tmp_dir / "profile"
         profile_dir.mkdir()
 
-        # 2. Per-screen 360x800 mockups rendered at 3x -> 1080x2400 PNG
+        # 2. Per-screen 360x800 mockups rendered at 3x -> 1080x2400 PNG master
+        #    (kept in the temp dir), exported as responsive WebP variants.
         for screen in SCREEN_DEFS:
-            html_path = render_dir / f"{screen['slug']}.html"
+            slug = screen["slug"]
+            html_path = render_dir / f"{slug}.html"
             html_path.write_text(single_page(screen), encoding="utf-8")
-            png_path = SCREENSHOT_DIR / f"{screen['slug']}.png"
-            render(browser, html_path, png_path, 360, 800, 3, profile_dir)
-            print(f"rendered {png_path.relative_to(REPO_ROOT)} ({png_path.stat().st_size:,} bytes, 1080x2400)")
+            master_png = masters_dir / f"{slug}.png"
+            render(browser, html_path, master_png, 360, 800, 3, profile_dir)
+            variants = export_webp_variants(master_png, slug, Image)
+            legacy_png = SCREENSHOT_DIR / f"{slug}.png"
+            if legacy_png.exists():
+                legacy_png.unlink()
+            widths = "/".join(str(w) for w in WEBP_WIDTHS)
+            total = sum(v.stat().st_size for v in variants)
+            print(f"exported {slug}-<{widths}>.webp ({total:,} bytes total, 1080x2400 master)")
 
-        # 3. README overview banner 1200x630
+        # 3. Overview banner 1200x630 -> JPEG master in the repo
         if not args.skip_overview:
-            paths = {screen["slug"]: SCREENSHOT_DIR / f"{screen['slug']}.png" for screen in SCREEN_DEFS}
+            paths = {screen["slug"]: masters_dir / f"{screen['slug']}.png" for screen in SCREEN_DEFS}
             overview_html = render_dir / "overview.html"
             overview_html.write_text(overview_page(paths), encoding="utf-8")
-            overview_png = SCREENSHOT_DIR / "overview.png"
-            render(browser, overview_html, overview_png, 1200, 630, 1, profile_dir)
-            print(f"rendered {overview_png.relative_to(REPO_ROOT)} ({overview_png.stat().st_size:,} bytes, 1200x630)")
+            overview_master = masters_dir / "overview.png"
+            render(browser, overview_html, overview_master, 1200, 630, 1, profile_dir)
+            overview_jpg = export_overview_jpeg(overview_master, Image)
+            legacy_overview = SCREENSHOT_DIR / "overview.png"
+            if legacy_overview.exists():
+                legacy_overview.unlink()
+            print(f"exported {overview_jpg.relative_to(REPO_ROOT)} ({overview_jpg.stat().st_size:,} bytes, 1200x630)")
 
 
 if __name__ == "__main__":

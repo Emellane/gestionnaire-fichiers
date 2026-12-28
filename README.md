@@ -17,20 +17,23 @@ only by JVM tests in place of the `android.jar` stub).
 
 ## Screenshots
 
-![Gestionnaire overview — representative mockup renders](docs/screenshots/overview.png)
+![Gestionnaire overview — representative mockup renders](docs/screenshots/overview.jpg)
 
 | Home | Folder browser | Storage |
 |---|---|---|
-| ![Home screen](docs/screenshots/home.png) | ![Folder browser](docs/screenshots/browser.png) | ![Storage](docs/screenshots/storage.png) |
+| ![Home screen](docs/screenshots/home-540.webp) | ![Folder browser](docs/screenshots/browser-540.webp) | ![Storage](docs/screenshots/storage-540.webp) |
 | **Storage analysis** | **Duplicates** | **Trash** |
-| ![Storage analysis](docs/screenshots/analysis.png) | ![Duplicate files](docs/screenshots/duplicates.png) | ![Trash](docs/screenshots/trash.png) |
+| ![Storage analysis](docs/screenshots/analysis-540.webp) | ![Duplicate files](docs/screenshots/duplicates-540.webp) | ![Trash](docs/screenshots/trash-540.webp) |
 
-> **Mockup renders, not device screenshots.** These PNGs are rendered by headless Chrome
-> (1080 × 2400 for each 360 × 800 dp screen, banner 1200 × 630) from the self-contained
-> HTML/CSS mockup [`docs/mockups/gestionnaire-mockup.html`](docs/mockups/gestionnaire-mockup.html),
-> built from the app's real theme palette, vector icons and French UI copy, with fictional
-> sample data. Regenerate them with `python docs/mockups/generate_mockups.py`
-> (Chrome, Chromium or Edge; see `--help` for options).
+> **Mockup renders, not device screenshots.** These images are rendered by headless Chrome
+> from the self-contained HTML/CSS mockup
+> [`docs/mockups/gestionnaire-mockup.html`](docs/mockups/gestionnaire-mockup.html), built from
+> the app's real theme palette, vector icons and French UI copy, with fictional sample data.
+> Each 360 × 800 dp screen is rendered as a 1080 × 2400 PNG master and exported to
+> 360/540/720/1080 px WebP files (`<name>-<width>.webp`, the README uses the 540 px variants);
+> the overview banner is a 1200 × 630 JPEG. Regenerate them with
+> `python docs/mockups/generate_mockups.py` (Chrome, Chromium or Edge, plus Pillow:
+> `pip install pillow`; see `--help` for options).
 
 ## Theme
 
@@ -179,12 +182,14 @@ The bilingual site is plain static HTML/CSS/JS served by GitHub Pages from `docs
 
 - `docs/index.html` (English) and `docs/fr/index.html` (French), sharing `docs/styles.css`
   and `docs/app.js`;
-- `docs/screenshots/` (rendered mockups), `docs/mockups/`, `docs/assets/` (favicons and SVG icons);
+- `docs/screenshots/` (responsive WebP mockup renders and the JPEG overview banner),
+  `docs/mockups/`, `docs/assets/` (favicons and SVG icons);
 - `docs/sitemap.xml`, `docs/robots.txt`; the mobile navigation collapses below 1100 px
   (`matchMedia` in `app.js` must stay in sync with the `@media` rule in `styles.css`).
 
-Static sanity checks (ids, anchors, local files, EN/FR parity, static live region, JSON-LD,
-HTTPS links with `noopener noreferrer`, release facts across both pages):
+Static sanity checks (ids, anchors, local files including `srcset` candidates and `data-shot`
+lightbox targets, responsive screenshot images, social/overview image, EN/FR parity, static
+live region, JSON-LD, HTTPS links with `noopener noreferrer`, release facts across both pages):
 
 ```powershell
 node scripts\check-site.mjs

@@ -16,6 +16,7 @@ import android.widget.TextView
 import fr.gestionnaire.fichiers.core.IndexStore
 import fr.gestionnaire.fichiers.core.Prefs
 import fr.gestionnaire.fichiers.core.TrashStore
+import fr.gestionnaire.fichiers.core.ZipUtils
 import fr.gestionnaire.fichiers.model.SortMode
 import fr.gestionnaire.fichiers.ui.EntryAdapter
 import fr.gestionnaire.fichiers.ui.EntryRow
@@ -158,6 +159,18 @@ class MainActivityRobolectricTest {
         val position = adapter.rows.indexOfFirst { it.entry.name == name }
         assertTrue("Élément « $name » introuvable parmi ${adapter.rows.map { it.entry.name }}", position >= 0)
         list.performItemClick(null, position, 0)
+    }
+
+    /** Appui long sur un élément de la liste de fichiers (entrée en mode sélection). */
+    private fun longClickEntry(activity: MainActivity, name: String) {
+        val list = allViews(activity).filterIsInstance<AbsListView>().singleOrNull()
+            ?: error("Liste de fichiers introuvable pour appuyer sur « $name »")
+        val adapter = list.adapter as EntryAdapter
+        val position = adapter.rows.indexOfFirst { it.entry.name == name }
+        assertTrue("Élément « $name » introuvable parmi ${adapter.rows.map { it.entry.name }}", position >= 0)
+        val listener = list.onItemLongClickListener ?: error("Appui long non géré par la liste")
+        listener.onItemLongClick(list, null, position, position.toLong())
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private fun dialogTexts(dialog: android.app.Dialog): List<String> =
@@ -514,6 +527,94 @@ class MainActivityRobolectricTest {
         val rows = (contentList(activity).adapter as EntryAdapter).rows
         assertEquals(listOf("Rapport_été.txt"), rows.map { it.entry.name })
         assertTrue(hasText(activity, "1 résultat"))
+    }
+
+    @Test
+    fun searchReloadExitsSelectionModeAndRestoresSearchField() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        File(root, "Rapport_été.txt").apply { writeText("bonjour") }
+
+        val activity = launch()
+        clickDesc(activity, "Rechercher")
+        val edit = allViews(activity).filterIsInstance<EditText>().single()
+        edit.setText("rapport")
+        shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+        awaitUntil("La recherche doit afficher le fichier correspondant") {
+            (contentList(activity).adapter as? EntryAdapter)?.rows?.any { it.entry.name == "Rapport_été.txt" } == true
+        }
+
+        // Nouvelle saisie puis appui long sur un ancien résultat avant la fin du délai de
+        // stabilisation : la barre de sélection remplace alors le champ de recherche.
+        edit.setText("Rapport")
+        longClickEntry(activity, "Rapport_été.txt")
+        assertTrue(hasText(activity, "1 sélectionné"))
+        assertTrue("Le champ de recherche laisse place à la barre de sélection", allViews(activity).none { it === edit })
+
+        shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+        awaitUntil("La recherche doit reprendre et sortir du mode sélection") {
+            !hasText(activity, "1 sélectionné") &&
+                (contentList(activity).adapter as? EntryAdapter)?.rows?.map { it.entry.name } == listOf("Rapport_été.txt")
+        }
+        assertEquals("Le champ de recherche doit revenir", 1, allViews(activity).filterIsInstance<EditText>().size)
+        val rows = (contentList(activity).adapter as EntryAdapter).rows
+        assertEquals(listOf("Rapport_été.txt"), rows.map { it.entry.name })
+        assertFalse("La barre de sélection ne doit pas rester affichée", hasText(activity, "Supprimer"))
+    }
+
+    @Test
+    fun reExtractingZipTargetsANewFolderAndKeepsFirstExtraction() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        val note = File(root, "note.txt").apply { writeText("version 1") }
+        val zip = File(root, "archive.zip")
+        ZipUtils.createZip(listOf(note), zip)
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("L'archive doit être listée à la racine") {
+            entryRows(activity)?.any { it.entry.name == "archive.zip" } == true
+        }
+        longClickEntry(activity, "archive.zip")
+        assertTrue(hasText(activity, "1 sélectionné"))
+        clickText(activity, "Plus")
+        val menu = ShadowDialog.getLatestDialog()
+        assertNotNull(menu)
+        clickDialogText(menu, "Extraire…")
+
+        awaitUntil("L'aperçu de l'archive doit proposer le dossier « archive »") {
+            hasText(activity, "Sera extrait dans le dossier « archive »")
+        }
+        clickText(activity, "Extraire")
+        awaitUntil("La première extraction doit se terminer") {
+            val dialog = ShadowDialog.getLatestDialog()
+            dialog != null && dialog.isShowing && dialogTexts(dialog).contains("Extraction terminée")
+        }
+        val done = ShadowDialog.getLatestDialog()
+        assertTrue(dialogTexts(done).any { it.contains("dans « archive »") })
+        clickDialogText(done, "Fermer")
+        assertFalse(done.isShowing)
+
+        // Le dossier « archive » existe désormais : la prochaine extraction doit viser un
+        // nouveau dossier et l'annoncer, au lieu d'écraser silencieusement les fichiers extraits.
+        awaitUntil("Le dossier de destination annoncé doit être actualisé") {
+            hasText(activity, "Sera extrait dans le dossier « archive (1) »")
+        }
+        clickText(activity, "Extraire")
+        awaitUntil("La seconde extraction doit se terminer") {
+            val dialog = ShadowDialog.getLatestDialog()
+            dialog != null && dialog.isShowing && dialogTexts(dialog).contains("Extraction terminée")
+        }
+        val second = ShadowDialog.getLatestDialog()
+        assertTrue(dialogTexts(second).any { it.contains("dans « archive (1) »") })
+        clickDialogText(second, "Ouvrir le dossier")
+        assertFalse(second.isShowing)
+
+        assertEquals("version 1", File(root, "archive/note.txt").readText())
+        assertEquals("version 1", File(root, "archive (1)/note.txt").readText())
+        awaitUntil("Le dossier « archive (1) » doit être ouvert dans le navigateur") {
+            entryRows(activity)?.map { it.entry.name } == listOf("note.txt")
+        }
     }
 
     @Test

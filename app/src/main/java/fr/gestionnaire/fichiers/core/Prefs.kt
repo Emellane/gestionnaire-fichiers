@@ -215,16 +215,20 @@ object Prefs {
 
     fun setShowHidden(context: Context, value: Boolean) {
         val c = cache(context)
-        synchronized(c) { c.showHidden = value }
-        c.sp.edit().putBoolean(KEY_HIDDEN, value).apply()
+        synchronized(c) {
+            c.showHidden = value
+            c.sp.edit().putBoolean(KEY_HIDDEN, value).apply()
+        }
     }
 
     fun gridView(context: Context): Boolean = cache(context).gridView
 
     fun setGridView(context: Context, value: Boolean) {
         val c = cache(context)
-        synchronized(c) { c.gridView = value }
-        c.sp.edit().putBoolean(KEY_GRID, value).apply()
+        synchronized(c) {
+            c.gridView = value
+            c.sp.edit().putBoolean(KEY_GRID, value).apply()
+        }
     }
 
     // --- Tri ---------------------------------------------------------------
@@ -244,65 +248,75 @@ object Prefs {
         val c = cache(context)
         synchronized(c) {
             c.sort = ResolvedSort(mode, ascending, SORT_DEFAULTS_VERSION, migrated = false)
+            c.sp.edit()
+                .putString(KEY_SORT_MODE, mode.name)
+                .putBoolean(KEY_SORT_ASC, ascending)
+                .putInt(KEY_SORT_VERSION, SORT_DEFAULTS_VERSION)
+                .apply()
         }
-        c.sp.edit()
-            .putString(KEY_SORT_MODE, mode.name)
-            .putBoolean(KEY_SORT_ASC, ascending)
-            .putInt(KEY_SORT_VERSION, SORT_DEFAULTS_VERSION)
-            .apply()
     }
 
     // --- Favoris -----------------------------------------------------------
 
     fun favorites(context: Context): List<String> = cache(context).favorites
 
-    private fun saveFavorites(c: PrefsCache, list: List<String>) {
-        synchronized(c) { c.favorites = list }
+    /** Met à jour cache et préférences sous le verrou de [c] (lecture-modification-écriture atomique). */
+    private fun saveFavoritesLocked(c: PrefsCache, list: List<String>) {
+        c.favorites = list
         c.sp.edit().putString(KEY_FAVORITES, encodeFavorites(list)).apply()
     }
 
     /** Ajoute des chemins aux favoris (sans doublons) et renvoie la liste complète. */
     fun addFavorites(context: Context, paths: List<String>): List<String> {
         val c = cache(context)
-        val current = c.favorites
-        val updated = ArrayList<String>(current.size + paths.size)
-        updated.addAll(current)
-        val seen = HashSet<String>(current)
-        for (path in paths) if (seen.add(path)) updated.add(path)
-        saveFavorites(c, updated)
-        return updated
+        synchronized(c) {
+            val current = c.favorites
+            val updated = ArrayList<String>(current.size + paths.size)
+            updated.addAll(current)
+            val seen = HashSet<String>(current)
+            for (path in paths) if (seen.add(path)) updated.add(path)
+            saveFavoritesLocked(c, updated)
+            return updated
+        }
     }
 
     /** Retire des chemins des favoris et renvoie la liste restante. */
     fun removeFavorites(context: Context, paths: List<String>): List<String> {
         val c = cache(context)
-        val removed = paths.toHashSet()
-        val updated = c.favorites.filter { it !in removed }
-        saveFavorites(c, updated)
-        return updated
+        synchronized(c) {
+            val removed = paths.toHashSet()
+            val updated = c.favorites.filter { it !in removed }
+            saveFavoritesLocked(c, updated)
+            return updated
+        }
     }
 
     // --- Récents -----------------------------------------------------------
 
     fun recents(context: Context): List<RecentItem> = cache(context).recents
 
-    private fun saveRecents(c: PrefsCache, items: List<RecentItem>) {
-        synchronized(c) { c.recents = items }
+    /** Met à jour cache et préférences sous le verrou de [c] (lecture-modification-écriture atomique). */
+    private fun saveRecentsLocked(c: PrefsCache, items: List<RecentItem>) {
+        c.recents = items
         c.sp.edit().putString(KEY_RECENTS, encodeRecents(items)).apply()
     }
 
     /** Ajoute (ou remonte) un fichier en tête des récents (30 maximum). */
     fun addRecent(context: Context, path: String, now: Long = System.currentTimeMillis()): List<RecentItem> {
         val c = cache(context)
-        val updated = mergeRecent(c.recents, path, now)
-        saveRecents(c, updated)
-        return updated
+        synchronized(c) {
+            val updated = mergeRecent(c.recents, path, now)
+            saveRecentsLocked(c, updated)
+            return updated
+        }
     }
 
     fun clearRecents(context: Context) {
         val c = cache(context)
-        synchronized(c) { c.recents = emptyList() }
-        c.sp.edit().remove(KEY_RECENTS).apply()
+        synchronized(c) {
+            c.recents = emptyList()
+            c.sp.edit().remove(KEY_RECENTS).apply()
+        }
     }
 
     /**
@@ -311,11 +325,13 @@ object Prefs {
      */
     fun replacePath(context: Context, oldPath: String, newPath: String) {
         val c = cache(context)
-        val favs = c.favorites
-        val newFavs = PathRemap.remapPaths(favs, oldPath, newPath)
-        if (newFavs != favs) saveFavorites(c, newFavs.distinct())
-        val recent = c.recents
-        val newRecents = remapRecents(recent, oldPath, newPath)
-        if (newRecents != recent) saveRecents(c, newRecents)
+        synchronized(c) {
+            val favs = c.favorites
+            val newFavs = PathRemap.remapPaths(favs, oldPath, newPath)
+            if (newFavs != favs) saveFavoritesLocked(c, newFavs.distinct())
+            val recent = c.recents
+            val newRecents = remapRecents(recent, oldPath, newPath)
+            if (newRecents != recent) saveRecentsLocked(c, newRecents)
+        }
     }
 }

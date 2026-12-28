@@ -25,12 +25,22 @@ object ZipUtils {
         require(items.isNotEmpty()) { "Aucun élément à compresser" }
         zipFile.parentFile?.mkdirs()
         val tempFile = File(zipFile.parentFile, zipFile.name + ".part")
+        val zipPath = canonicalOrAbsolute(zipFile)
+        val tempPath = canonicalOrAbsolute(tempFile)
         try {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(tempFile))).use { zos ->
+                val usedNames = HashSet<String>()
+                val visitedDirs = HashSet<String>()
                 for (item in items) {
                     if (!item.exists()) continue
-                    if (item.canonicalPath == zipFile.canonicalPath || item.canonicalPath == tempFile.canonicalPath) continue
-                    addRecursively(zos, item, item.name, zipFile, tempFile, onProgress)
+                    val canonical = canonicalOrAbsolute(item)
+                    if (canonical == zipPath || canonical == tempPath) continue
+                    // Deux éléments de dossiers différents peuvent partager le même nom :
+                    // les racines de l'archive reçoivent un nom unique comme lors d'une copie.
+                    val isDir = item.isDirectory
+                    val entryName = Names.uniqueName(item.name, isDir) { it in usedNames }
+                    usedNames.add(entryName)
+                    addRecursively(zos, item, entryName, zipPath, tempPath, visitedDirs, onProgress)
                 }
             }
             if (!tempFile.renameTo(zipFile)) {
@@ -43,15 +53,27 @@ object ZipUtils {
         }
     }
 
+    private fun canonicalOrAbsolute(file: File): String = try {
+        file.canonicalPath
+    } catch (_: Exception) {
+        file.absolutePath
+    }
+
     private fun addRecursively(
         zos: ZipOutputStream,
         file: File,
         entryName: String,
-        zipFile: File,
-        tempFile: File,
+        zipPath: String,
+        tempPath: String,
+        visitedDirs: MutableSet<String>,
         onProgress: ((String) -> Unit)?,
     ) {
         if (file.isDirectory) {
+            val canonical = canonicalOrAbsolute(file)
+            if (canonical == zipPath || canonical == tempPath) return
+            // Anti-boucle : un dossier déjà parcouru (lien symbolique vers un ancêtre ou une
+            // cible déjà ajoutée) n'est jamais parcouru ni ajouté une seconde fois.
+            if (!visitedDirs.add(canonical)) return
             val dirName = if (entryName.endsWith("/")) entryName else "$entryName/"
             val dirEntry = ZipEntry(dirName).apply { time = file.lastModified() }
             zos.putNextEntry(dirEntry)
@@ -59,8 +81,9 @@ object ZipUtils {
             onProgress?.invoke(entryName)
             val children = file.listFiles() ?: return
             for (child in children) {
-                if (child.canonicalPath == zipFile.canonicalPath || child.canonicalPath == tempFile.canonicalPath) continue
-                addRecursively(zos, child, "$dirName${child.name}", zipFile, tempFile, onProgress)
+                val childCanonical = canonicalOrAbsolute(child)
+                if (childCanonical == zipPath || childCanonical == tempPath) continue
+                addRecursively(zos, child, "$dirName${child.name}", zipPath, tempPath, visitedDirs, onProgress)
             }
         } else {
             val entry = ZipEntry(entryName).apply { time = file.lastModified() }

@@ -1472,11 +1472,16 @@ class MainActivity : Activity() {
         val empty = searchEmpty
         val count = searchCountView
         val ad = adapter
+        // Si une sélection était active (barre d'actions à la place de la barre de recherche),
+        // il faut reconstruire les barres quand les nouveaux résultats la font sortir ou la
+        // réduisent ; sinon on ne recrée pas le champ de recherche pendant la saisie.
+        val wasSelecting = ad?.selectionMode == true
         if (searching) {
             count?.text = if (searchPending) "Analyse du stockage…" else "Recherche…"
             list?.visibility = View.GONE
             empty?.visibility = View.GONE
             ad?.submit(emptyList(), keepSelection = false)
+            if (wasSelecting) updateBars()
             return
         }
         if (rows.isEmpty()) {
@@ -1491,6 +1496,7 @@ class MainActivity : Activity() {
             }
             count?.text = if (q.isEmpty()) "" else "Aucun résultat"
             ad?.submit(emptyList(), keepSelection = false)
+            if (wasSelecting) updateBars()
             return
         }
         list?.visibility = View.VISIBLE
@@ -1502,6 +1508,7 @@ class MainActivity : Activity() {
         }
         count?.text = "${formatCount(rows.size)} résultat${if (rows.size > 1) "s" else ""}$suffix"
         ad?.submit(rows, keepSelection = true)
+        if (wasSelecting) updateBars()
     }
 
     private fun renderRecents() {
@@ -2050,6 +2057,18 @@ class MainActivity : Activity() {
             },
         ) { count ->
             IndexStore.invalidate()
+            // Le dossier vient d'être créé : la prochaine extraction doit utiliser un
+            // nouveau dossier unique au lieu d'écraser silencieusement ces fichiers.
+            if (dest is Dest.ZipViewer) {
+                destDir.parentFile?.let { parent ->
+                    val nextName = Names.uniqueName(Names.archiveFolderName(archive.name), true) {
+                        File(parent, it).exists()
+                    }
+                    zipDest = File(parent, nextName)
+                    // Réaffiche l'écran pour actualiser le dossier de destination annoncé.
+                    render()
+                }
+            }
             val noun = if (count == 1) "1 fichier extrait" else "$count fichiers extraits"
             Ui.dialog(
                 this,
@@ -2237,17 +2256,15 @@ class MainActivity : Activity() {
                     FileOps.moveToDir(sources, destDir) { name -> setMessage("Déplacement de $name") }
                 } else {
                     FileOps.copyToDir(sources, destDir) { name -> setMessage("Copie de $name") }
+                        .map { FileOps.MoveResult(it, it) }
                 }
             },
         ) { created ->
             if (move) {
                 clipboard = null
-                var ci = 0
-                for (src in sources) {
-                    if (src.exists()) continue
-                    val dst = created.getOrNull(ci++) ?: continue
-                    Prefs.replacePath(ctx, src.path, dst.path)
-                    remapNavigation(src.path, dst.path)
+                for (result in created) {
+                    Prefs.replacePath(ctx, result.source.path, result.destination.path)
+                    remapNavigation(result.source.path, result.destination.path)
                 }
             }
             Ui.toast(
@@ -2448,7 +2465,7 @@ class MainActivity : Activity() {
             validate = { value ->
                 val finalName = if (value.endsWith(".zip", ignoreCase = true)) value else "$value.zip"
                 when {
-                    !Names.isValidName(value) -> "Nom invalide (caractères / et \\\\) interdits"
+                    !Names.isValidName(finalName) -> "Nom invalide (caractères / et \\\\) interdits"
                     File(destDir, finalName).exists() -> "Un fichier porte déjà ce nom"
                     else -> null
                 }

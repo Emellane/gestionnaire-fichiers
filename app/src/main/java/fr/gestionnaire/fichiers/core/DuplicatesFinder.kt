@@ -71,14 +71,16 @@ object DuplicatesFinder {
         val groups = ArrayList<DuplicateGroup>()
         val total = sizeGroups.values.sumOf { it.size }
         val quickBuffer = ByteArray(QUICK_BYTES)
-        var fullBuffer: ByteArray? = null
-        var done = 0
+        var doneQuick = 0
+        // Phase 1 (0 → 50 %) : empreintes rapides ; phase 2 (50 → 100 %) : SHA-256 complets.
+        val pendingFull = ArrayList<Pair<Long, List<Candidate>>>()
+        var fullTotal = 0
         for ((size, sameSize) in sizeGroups) {
             val byQuick = HashMap<String, MutableList<Candidate>>()
             for (candidate in sameSize) {
                 val quick = quickDigest(candidate, quickBuffer, digest)
-                done++
-                if (done % 8 == 0 || done == total) onProgress?.invoke(done * 100 / total)
+                doneQuick++
+                if (doneQuick % 8 == 0 || doneQuick == total) onProgress?.invoke(doneQuick * 50 / total)
                 if (quick == null) continue
                 byQuick.getOrPut(quick) { ArrayList() }.add(candidate)
             }
@@ -87,20 +89,36 @@ object DuplicatesFinder {
                 for ((hash, duplicates) in byQuick) {
                     if (duplicates.size > 1) addGroup(groups, hash, size, duplicates)
                 }
-                continue
+            } else {
+                for (quickGroup in byQuick.values) {
+                    if (quickGroup.size < 2) continue
+                    pendingFull.add(size to quickGroup)
+                    fullTotal += quickGroup.size
+                }
             }
-            val buffer = fullBuffer ?: ByteArray(FULL_BUFFER_BYTES).also { fullBuffer = it }
-            for (quickGroup in byQuick.values) {
-                if (quickGroup.size < 2) continue
+        }
+
+        if (pendingFull.isNotEmpty()) {
+            val buffer = ByteArray(FULL_BUFFER_BYTES)
+            var doneFull = 0
+            for ((size, quickGroup) in pendingFull) {
                 val byFull = HashMap<String, MutableList<Candidate>>()
                 for (candidate in quickGroup) {
-                    val full = fullDigest(candidate, buffer, digest) ?: continue
+                    val full = fullDigest(candidate, buffer, digest)
+                    doneFull++
+                    if (doneFull % 4 == 0 || doneFull == fullTotal) {
+                        onProgress?.invoke(50 + doneFull * 50 / fullTotal)
+                    }
+                    if (full == null) continue
                     byFull.getOrPut(full) { ArrayList() }.add(candidate)
                 }
                 for ((hash, duplicates) in byFull) {
                     if (duplicates.size > 1) addGroup(groups, hash, size, duplicates)
                 }
             }
+        } else {
+            // Aucun gros fichier à confirmer : les empreintes rapides faisaient office de hash complet.
+            onProgress?.invoke(100)
         }
         return groups.sortedByDescending { it.size * (it.files.size - 1) }
     }

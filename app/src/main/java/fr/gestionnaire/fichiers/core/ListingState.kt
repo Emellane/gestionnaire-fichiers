@@ -40,14 +40,22 @@ class ListingState<K : Any, V : Any>(
         readyValue = null
         val request = requestId
         io.execute {
-            val value = compute()
+            val value: V? = try {
+                compute()
+            } catch (_: Exception) {
+                // Un calcul en échec ne doit pas laisser l'écran bloqué sur « Chargement… » :
+                // on libère la clé et on notifie comme pour un résultat disponible.
+                null
+            }
             post(
                 Runnable {
                     syncToken()
                     if (request == requestId) {
                         loadingKey = null
-                        readyKey = key
-                        readyValue = value
+                        if (value != null) {
+                            readyKey = key
+                            readyValue = value
+                        }
                         listener?.invoke()
                     }
                 },

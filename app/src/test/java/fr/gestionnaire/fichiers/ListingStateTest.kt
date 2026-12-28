@@ -157,6 +157,31 @@ class ListingStateTest {
     }
 
     @Test
+    fun computeFailureClearsLoadingAndNotifiesListener() {
+        val h = Harness()
+
+        assertNull(h.state.get("boom") { throw IllegalStateException("échec du calcul") })
+        assertEquals(1, h.executor.pending)
+        assertEquals(0, h.computations)
+
+        h.executor.runAll()
+        assertEquals("Un post doit libérer l'état de chargement", 1, h.posted.size)
+        assertEquals("Le listener n'est appelé qu'après publication", 0, h.notifications)
+        h.runPosted()
+
+        assertEquals("Le listener doit être notifié malgré l'échec", 1, h.notifications)
+        assertNull("Aucun résultat ne doit être publié", h.state.peek("boom"))
+
+        // La clé n'est pas restée bloquée : un nouveau get relance bien un calcul.
+        assertNull(h.state.get("boom") { h.compute("boom") })
+        assertEquals(1, h.executor.pending)
+        h.executor.runAll()
+        h.runPosted()
+        assertEquals(2, h.notifications)
+        assertEquals("boom#1", h.state.peek("boom"))
+    }
+
+    @Test
     fun changedInvalidationTokenClearsReadyAndReschedules() {
         val h = Harness()
         assertNull(h.state.get("a") { h.compute("a") })

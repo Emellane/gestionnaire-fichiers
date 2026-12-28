@@ -93,7 +93,9 @@ class EntryAdapter(private val ctx: Context) : BaseAdapter() {
             selected.retainAll(valid)
         } else {
             selected.clear()
+            selectionMode = false
         }
+        if (selected.isEmpty()) selectionMode = false
         notifyDataSetChanged()
     }
 

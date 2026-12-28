@@ -181,9 +181,12 @@ class StorageAndroidTest {
         assertSame(IndexStore.peek(), scanned)
         assertTrue(scanned.createdAt > 0L)
 
-        // Sans rafraîchissement, l'index en cache est fourni de façon synchrone.
+        // Sans rafraîchissement, l'index en cache est fourni via un callback posté au thread
+        // principal (jamais appelé synchroniquement).
         val cached = ArrayList<ScanIndex>()
         IndexStore.get(context, refresh = false) { cached.add(it) }
+        assertTrue("Le callback en cache doit être posté, pas synchrone", cached.isEmpty())
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, cached.size)
         assertSame(scanned, cached.single())
 
@@ -199,5 +202,25 @@ class StorageAndroidTest {
         }
         assertEquals(1, refreshed.size)
         assertNotNull(IndexStore.peek())
+        assertSame(refreshed.single(), IndexStore.peek())
+    }
+
+    @Test
+    fun invalidateDuringScanPublishesOnlyAFreshIndexToWaiters() {
+        IndexStore.invalidate()
+        val results = ArrayList<ScanIndex>()
+        IndexStore.get(context, refresh = true) { results.add(it) }
+        // Invalidation immédiate : si le scan est déjà en cours, il doit être relancé et
+        // l'index périmé ne doit jamais être publié ni servi entre-temps.
+        IndexStore.invalidate()
+        val deadline = System.currentTimeMillis() + 15_000L
+        while (results.isEmpty() && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (results.isEmpty()) Thread.sleep(10L)
+        }
+        assertEquals(1, results.size)
+        val delivered = results.single()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame("L'index publié doit être exactement celui fourni aux appelants", delivered, IndexStore.peek())
     }
 }

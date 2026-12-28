@@ -16,13 +16,16 @@ object FileOps {
 
     class FileOpException(message: String) : IOException(message)
 
+    /** Association réelle source → destination d'un élément déplacé dans un dossier. */
+    data class MoveResult(val source: File, val destination: File)
+
     /** Copie [input] vers [output] par blocs de 128 Kio, sans fermer les flux. */
     fun copyStream(input: InputStream, output: OutputStream) {
         val buffer = ByteArray(BUFFER)
         while (true) {
             val read = input.read(buffer)
-            if (read <= 0) break
-            output.write(buffer, 0, read)
+            if (read < 0) break
+            if (read > 0) output.write(buffer, 0, read)
         }
     }
 
@@ -57,7 +60,14 @@ object FileOps {
     fun move(src: File, dst: File, onProgress: ((String) -> Unit)? = null) {
         dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
         if (src.renameTo(dst)) return
-        copyRecursive(src, dst, onProgress)
+        val created = !dst.exists()
+        try {
+            copyRecursive(src, dst, onProgress)
+        } catch (t: Throwable) {
+            // Copie interrompue : on retire la destination partielle, la source reste intacte.
+            if (created) runCatching { deleteRecursive(dst) }
+            throw t
+        }
         deleteRecursive(src)
     }
 
@@ -105,16 +115,24 @@ object FileOps {
             }
             val name = Names.uniqueName(src.name, src.isDirectory) { File(destDir, it).exists() }
             val dst = File(destDir, name)
-            copyRecursive(src, dst, onProgress)
+            val createdNow = !dst.exists()
+            try {
+                copyRecursive(src, dst, onProgress)
+            } catch (t: Throwable) {
+                // Copie interrompue à mi-chemin : la destination partielle est supprimée.
+                if (createdNow) runCatching { deleteRecursive(dst) }
+                throw t
+            }
             created.add(dst)
         }
         return created
     }
 
-    fun moveToDir(items: List<File>, destDir: File, onProgress: ((String) -> Unit)? = null): List<File> {
+    /** Déplace chaque élément vers [destDir] et renvoie les couples source → destination réels. */
+    fun moveToDir(items: List<File>, destDir: File, onProgress: ((String) -> Unit)? = null): List<MoveResult> {
         if (!destDir.exists() && !destDir.mkdirs()) throw IOException("Destination inaccessible")
         val destCanonical = destDir.canonicalPath
-        val moved = ArrayList<File>()
+        val moved = ArrayList<MoveResult>()
         for (src in items) {
             if (!src.exists()) continue
             if (src.parentFile?.canonicalPath == destCanonical) continue // déjà dans le dossier
@@ -124,7 +142,7 @@ object FileOps {
             val name = Names.uniqueName(src.name, src.isDirectory) { File(destDir, it).exists() }
             val dst = File(destDir, name)
             move(src, dst, onProgress)
-            moved.add(dst)
+            moved.add(MoveResult(src, dst))
         }
         return moved
     }

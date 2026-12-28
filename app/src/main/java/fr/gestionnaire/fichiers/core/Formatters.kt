@@ -26,6 +26,12 @@ object Formatters {
             value /= 1024.0
             unit++
         }
+        // Un arrondi à 1024 (ex. 1023,7 Ko) doit passer à l'unité supérieure (« 1 Mo »),
+        // jamais afficher « 1024 Ko ».
+        if (unit < SIZE_UNITS.lastIndex && Math.round(value) >= 1024L) {
+            value /= 1024.0
+            unit++
+        }
         val text = if (value >= 100.0) {
             Math.round(value).toString()
         } else {

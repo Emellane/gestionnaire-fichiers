@@ -140,7 +140,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 208 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 221 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -291,18 +291,22 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 208 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 221 JUnit 4 tests:
 
-- `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
+- `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes, unit
+  promotion on rounding), names (255-byte UTF-8 limit, truncation of long bases/emoji),
   sorting (folded name/extension keys ignoring case, accents and ligatures without `Collator`,
   type extension then name, path tie-breaker, precomputed-key equivalence with the comparator
   for all modes and directions),
   accent-insensitive search (fast normalization equivalent on ASCII and Unicode), 30-day rule,
-  ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive), file
-  operations (unique names, copy/move into itself refused), duplicates (content, hidden/empty
+  ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive, unique
+  entries for duplicate top-level names, symlink loop guard), file
+  operations (unique names, copy/move into itself refused, cleanup of partial destination on
+  failed copy, exact source/destination mapping of moves), duplicates (content, hidden/empty
   files, large files with common prefix or differing first 64 KiB block, 64 KiB boundary,
   lowercase fixed-width SHA-256 hex, canonical path counted once even from an alias path,
-  stale index size, oldest copy kept, progress bounds, "one copy remains" safeguard), index
+  stale index size, oldest copy kept, bounds and two-phase progression, "one copy remains"
+  safeguard), index
   queries (precomputed aggregate equivalence with
   reference semantics: empty index, single entry, folders only, all hidden, equal sizes,
   limits beyond top 15, scoped search and synthetic index, plus single-pass order, counts,
@@ -326,13 +330,16 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 208 JUnit 4 tests
   invalidation, loader failure, favorites subtitle call counter);
 - `ListingStateTest.kt`: off-thread screen listing state (compute only on the IO executor, single
   compute per key while ready or in flight, publish via post before listener notification,
-  obsolete key/result discarded, reset and invalidation-token changes clear ready and in-flight
-  values and reschedule);
+  obsolete key/result discarded, compute failure releases loading and notifies, reset and
+  invalidation-token changes clear ready and in-flight values and reschedule);
 - `TrashFilesTest.kt`: trash on a temporary folder (move, deduplicated ancestor, cleaned
   orphans, corrupted index, 30-day purge, restore with renamed conflict);
 - `ShareAccessTest.kt`: allowed share roots (volumes, trash, app-owned external folder only),
   rejection of neighboring paths and `..` traversal;
-- `FileOpsStreamTest.kt`: block stream copy (integrity, streams left open);
+- `FileOpsStreamTest.kt`: block stream copy (integrity, zero-length reads not treated as end of
+  stream, streams left open);
+- `EntryAdapterTest.kt`: adapter selection state when rows are replaced (leaving selection mode,
+  dropping missing rows);
 - `PaletteConsistencyTest.kt`: `Ui.kt` ("Graphite doux" theme) alignment with `colors.xml`
   and absence of literal colors in `themes.xml`;
 - `NavigatorTest.kt`: pure navigation stack (push/pop, tab switching, Home/Close back behavior,
@@ -345,10 +352,11 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 208 JUnit 4 tests
   allowlist, refused write operations), `MainActivity` flows (permission screen, Home, settings,
   sort dialog and order inversion, new folder with duplicate validation, rename with validation
   then favorites/recents remapping, delete to trash then restore, navigation, state save/restore,
-  tabs, 150 ms debounced search with filtered results, asynchronous display of validated
-  favorites/recents, empty and hidden-only folders with hidden-files toggle, sorted category
-  screen with grid toggle reusing the ready listing), and volumes/scanner/index (exclusions,
-  hidden files, `IndexStore` cache and refresh).
+  tabs, 150 ms debounced search with filtered results, search reloads exiting selection mode
+  and restoring the search field, ZIP re-extraction into a new folder, asynchronous display of
+  validated favorites/recents, empty and hidden-only folders with hidden-files toggle, sorted
+  category screen with grid toggle reusing the ready listing), and volumes/scanner/index
+  (exclusions, hidden files, `IndexStore` cache, refresh and invalidation during a scan).
 
 Robolectric and `org.json` are declared as `testImplementation` only.
 `app/src/test/resources/robolectric.properties` pins `sdk=35` to use the locally available

@@ -22,11 +22,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
@@ -94,9 +96,13 @@ class FormattersTest {
         assertEquals("10 Mo", Formatters.formatSize(10L * 1024 * 1024))
         assertEquals("2,5 Go", Formatters.formatSize(2560L * 1024 * 1024))
         assertEquals("1 To", Formatters.formatSize(1024L * 1024 * 1024 * 1024))
+        // Arrondi à 1024 dans une unité : promotion vers l'unité supérieure au lieu de « 1024 Ko ».
+        assertEquals("1 Mo", Formatters.formatSize(1024L * 1024 - 1))
+        assertEquals("1 Go", Formatters.formatSize(1024L * 1024 * 1024 - 1))
+        assertEquals("1023 Ko", Formatters.formatSize(1023L * 1024 + 500))
     }
 
-    /** Implémentation d'origine (String.format), conservée comme oracle de non-régression. */
+    /** Implémentation d'origine (String.format) + promotion d'unité, oracle de non-régression. */
     private fun referenceFormatSize(bytes: Long): String {
         if (bytes < 0) return "0 o"
         if (bytes < 1024) return "$bytes o"
@@ -104,6 +110,10 @@ class FormattersTest {
         var value = bytes.toDouble() / 1024.0
         var unit = 0
         while (value >= 1024.0 && unit < units.lastIndex) {
+            value /= 1024.0
+            unit++
+        }
+        if (unit < units.lastIndex && Math.round(value) >= 1024L) {
             value /= 1024.0
             unit++
         }
@@ -180,6 +190,13 @@ class NamesTest {
         assertFalse(Names.isValidName("a\\b"))
         assertFalse(Names.isValidName("a\u0000b"))
         assertFalse(Names.isValidName("x".repeat(256)))
+        // Limite en octets UTF-8 (et non en caractères) : 255 octets maximum.
+        assertTrue(Names.isValidName("x".repeat(255)))
+        assertTrue(Names.isValidName("é".repeat(127))) // 254 octets
+        assertFalse(Names.isValidName("é".repeat(128))) // 256 octets
+        assertTrue(Names.isValidName("😀".repeat(63))) // 252 octets
+        assertFalse(Names.isValidName("😀".repeat(64))) // 256 octets
+        assertFalse(Names.isValidName("a\uD83D")) // demi-paire isolée
     }
 
     @Test
@@ -191,6 +208,36 @@ class NamesTest {
         assertEquals("v1.2 (1)", Names.uniqueName("v1.2", isDirectory = true) { it == "v1.2" })
         assertEquals("archive.tar (1).gz", Names.uniqueName("archive.tar.gz") { it == "archive.tar.gz" })
         assertEquals(".bashrc (1)", Names.uniqueName(".bashrc") { it == ".bashrc" })
+    }
+
+    @Test
+    fun uniqueNameTruncatesBaseToStayWithinUtf8ByteLimit() {
+        // Base ASCII trop longue : tronquée à 255 octets, puis 251 + « (1) ».
+        val longAscii = "a".repeat(300)
+        val firstAscii = "a".repeat(255)
+        val suffixedAscii = Names.uniqueName(longAscii) { it == firstAscii }
+        assertEquals("a".repeat(251) + " (1)", suffixedAscii)
+        assertEquals(255, suffixedAscii.toByteArray(Charsets.UTF_8).size)
+
+        // Extension préservée même si la base dépasse largement la limite.
+        val longWithExt = "é".repeat(130) + ".txt"
+        val firstWithExt = Names.uniqueName(longWithExt) { false }
+        assertTrue(firstWithExt.endsWith(".txt"))
+        assertTrue(firstWithExt.toByteArray(Charsets.UTF_8).size <= 255)
+        val suffixedWithExt = Names.uniqueName(longWithExt) { it == firstWithExt }
+        assertTrue(suffixedWithExt.endsWith(" (1).txt"))
+        assertTrue(suffixedWithExt.toByteArray(Charsets.UTF_8).size <= 255)
+        assertFalse(suffixedWithExt.contains('\uFFFD'))
+
+        // Les paires de substitution ne sont jamais coupées en deux.
+        val emoji = "😀".repeat(70)
+        val freeEmoji = Names.uniqueName(emoji) { false }
+        assertEquals("😀".repeat(63), freeEmoji)
+        val suffixedEmoji = Names.uniqueName(emoji) { it == freeEmoji }
+        assertTrue(suffixedEmoji.endsWith(" (1)"))
+        assertEquals("😀".repeat(62) + " (1)", suffixedEmoji)
+        assertEquals(252, suffixedEmoji.toByteArray(Charsets.UTF_8).size)
+        assertEquals(suffixedEmoji, String(suffixedEmoji.toByteArray(Charsets.UTF_8), Charsets.UTF_8))
     }
 
     @Test
@@ -564,6 +611,47 @@ class ZipUtilsTest {
     }
 
     @Test
+    fun duplicateTopLevelNamesGetUniqueEntriesInsteadOfFailing() {
+        val root = tmp.root
+        val first = File(root, "a/rapport.txt").apply { parentFile?.mkdirs(); writeText("premier") }
+        val second = File(root, "b/rapport.txt").apply { parentFile?.mkdirs(); writeText("second") }
+        val zip = File(root, "doublons.zip")
+
+        ZipUtils.createZip(listOf(first, second), zip)
+
+        val entries = ZipUtils.listEntries(zip).filter { !it.isDir }
+        assertEquals(2, entries.size)
+        assertEquals(setOf("rapport.txt", "rapport (1).txt"), entries.map { it.name }.toSet())
+        val dest = File(root, "out")
+        assertEquals(2, ZipUtils.extract(zip, dest))
+        assertEquals("premier", File(dest, "rapport.txt").readText())
+        assertEquals("second", File(dest, "rapport (1).txt").readText())
+    }
+
+    @Test
+    fun symlinkLoopDoesNotRecurseInfinitelyOrDuplicateEntries() {
+        val root = tmp.root
+        val folder = File(root, "dossier").apply { mkdirs() }
+        write(File(folder, "a.txt"), "contenu")
+        val loop = File(folder, "boucle")
+        val linkOk = try {
+            Files.createSymbolicLink(loop.toPath(), folder.toPath())
+            Files.isSymbolicLink(loop.toPath())
+        } catch (_: Exception) {
+            false
+        }
+        assumeTrue("Liens symboliques indisponibles sur cette plateforme (privilège Windows requis)", linkOk)
+
+        val zip = File(root, "boucle.zip")
+        ZipUtils.createZip(listOf(folder), zip)
+
+        val names = ZipUtils.listEntries(zip).map { it.name }
+        assertTrue("dossier/a.txt" in names)
+        assertEquals(1, names.count { it == "dossier/a.txt" })
+        assertFalse(names.any { it.startsWith("dossier/boucle/") })
+    }
+
+    @Test
     fun extractBlocksZipSlipEntry() {
         val root = tmp.root
         val evil = File(root, "evil.zip")
@@ -624,13 +712,58 @@ class FileOpsTest {
         val dst = File(root, "dst").apply { mkdirs() }
 
         val moved = FileOps.moveToDir(listOf(a, b), dst)
-        assertEquals(listOf(File(dst, "a.txt"), File(dst, "b.txt")), moved)
+        assertEquals(listOf(File(dst, "a.txt"), File(dst, "b.txt")), moved.map { it.destination })
+        assertEquals(listOf(a, b), moved.map { it.source })
         assertFalse(a.exists())
         assertTrue(File(dst, "a.txt").exists())
 
         val again = FileOps.moveToDir(listOf(File(dst, "a.txt")), dst)
         assertTrue(again.isEmpty())
         assertTrue(File(dst, "a.txt").exists())
+    }
+
+    @Test
+    fun moveToDirReportsOnlyActuallyMovedItemsForPathRemapping() {
+        val root = tmp.root
+        val missing = File(root, "absent.txt")
+        val a = File(root, "a.txt").apply { writeText("A") }
+        val dst = File(root, "dst").apply { mkdirs() }
+        val existing = File(dst, "a.txt").apply { writeText("déjà là") }
+
+        val moved = FileOps.moveToDir(listOf(missing, File(existing.path), a), dst)
+        assertEquals(1, moved.size)
+        assertEquals(a, moved.single().source)
+        assertEquals(File(dst, "a (1).txt"), moved.single().destination)
+        assertEquals("A", File(dst, "a (1).txt").readText())
+        assertEquals("déjà là", existing.readText())
+    }
+
+    @Test
+    fun copyToDirRemovesPartialDestinationWhenCopyFails() {
+        val root = tmp.root
+        val src = File(root, "dossier").apply { mkdirs() }
+        val first = File(src, "a.txt").apply { writeText("A") }
+        val second = File(src, "b.txt").apply { writeText("B") }
+        val dest = File(root, "dest").apply { mkdirs() }
+
+        var deletedOther = false
+        try {
+            FileOps.copyToDir(listOf(src), dest) { name ->
+                if (!deletedOther) {
+                    deletedOther = true
+                    // Supprime le fichier pas encore copié pour faire échouer la copie à mi-chemin.
+                    val remaining = if (name == "a.txt") second else first
+                    assertTrue(remaining.delete())
+                }
+            }
+            fail("La copie aurait dû échouer")
+        } catch (_: java.io.IOException) {
+            // attendu : le second fichier a disparu pendant la copie
+        }
+        assertTrue(deletedOther)
+        assertFalse("Le dossier de destination partiel doit être supprimé", File(dest, "dossier").exists())
+        assertTrue("Aucun résidu ne doit rester dans la destination", dest.list().orEmpty().isEmpty())
+        assertTrue("La source n'est pas supprimée par une copie en échec", src.exists())
     }
 
     @Test
@@ -872,6 +1005,26 @@ class DuplicatesFinderTest {
         assertTrue(progress.isNotEmpty())
         assertTrue(progress.all { it in 0..100 })
         assertEquals(100, progress.last())
+    }
+
+    @Test
+    fun progressStaysWithinFirstHalfDuringQuickHashesThenFinishesAtHundred() {
+        val root = tmp.root
+        val content = ByteArray(70_000) { (it % 251).toByte() }
+        val a = File(root, "gros-a.bin").apply { writeBytes(content) }
+        val b = File(root, "gros-b.bin").apply { writeBytes(content) }
+
+        val progress = ArrayList<Int>()
+        val groups = DuplicatesFinder.find(listOf(entryOf(a), entryOf(b))) { progress.add(it) }
+        assertEquals(1, groups.size)
+        assertTrue(progress.isNotEmpty())
+        assertTrue(progress.all { it in 0..100 })
+        assertEquals(progress.sorted(), progress)
+        assertEquals(100, progress.last())
+        // La phase rapide (empreintes des 64 premiers Kio) plafonne à 50 % : les 100 % ne
+        // tombent qu'après les hachages complets qui ont réellement confirmé le doublon.
+        assertTrue("La phase rapide doit rester à 50 % au plus : $progress", progress.first() <= 50)
+        assertEquals("La barre ne doit atteindre 100 % qu'en fin de phase complète", 1, progress.count { it == 100 })
     }
 }
 

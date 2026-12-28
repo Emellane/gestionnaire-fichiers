@@ -271,22 +271,25 @@ object IndexStore {
 
     /** Invalide l'index après une écriture sur le stockage. */
     fun invalidate() {
-        cached = null
-        generation++
         synchronized(lock) {
+            cached = null
+            generation++
             if (scanning) rescan = true
         }
     }
 
     /**
-     * Fournit l'index à [callback] (thread principal). Avec [refresh] = true, un nouveau scan est
-     * toujours lancé ; sinon l'index en cache est renvoyé immédiatement s'il existe.
+     * Fournit l'index à [callback] via le thread principal. Avec [refresh] = true, un nouveau scan
+     * est toujours lancé ; sinon l'index en cache est renvoyé s'il existe (callback posté, jamais
+     * appelé de façon synchrone).
      */
     fun get(context: Context, refresh: Boolean, callback: (ScanIndex) -> Unit) {
-        val cachedNow = cached
-        if (!refresh && cachedNow != null) {
-            callback(cachedNow)
-            return
+        if (!refresh) {
+            val cachedNow = cached
+            if (cachedNow != null) {
+                mainHandler.post { callback(cachedNow) }
+                return
+            }
         }
         val app = context.applicationContext
         var start = false
@@ -309,20 +312,22 @@ object IndexStore {
             } catch (_: Throwable) {
                 ScanIndex(emptyList(), emptyList(), StorageRoots.load(app), System.currentTimeMillis())
             }
-            var again = false
+            var publish = false
             var callbacks: List<(ScanIndex) -> Unit> = emptyList()
             synchronized(lock) {
-                cached = index
                 if (rescan) {
+                    // Invalidation pendant le scan : l'index obtenu est périmé, on relance
+                    // sans le publier ni répondre aux appelants encore en attente.
                     rescan = false
-                    again = true
                 } else {
+                    cached = index
                     scanning = false
                     callbacks = waiters.toList()
                     waiters.clear()
+                    publish = true
                 }
             }
-            if (again) continue
+            if (!publish) continue
             if (callbacks.isNotEmpty()) {
                 mainHandler.post { for (cb in callbacks) cb(index) }
             }

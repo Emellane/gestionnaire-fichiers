@@ -138,7 +138,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 190 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 199 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -241,8 +241,9 @@ app/src/main/java/fr/gestionnaire/fichiers/
 │   ├── IndexStats.kt        precomputed per-index aggregates (categories, breakdown, top 15, normalized names)
 │   ├── Storage.kt           volumes, NIO scanner (attributes + DirectoryStream, symlinks/dedup by fileKey), in-memory index
 │   ├── EntryTexts.kt        pure labels and subtitles (thread-safe formatted counts)
-│   ├── LocalEntries.kt      NIO local entries (folder listing, favorites and recents validated in one attribute read)
+│   ├── LocalEntries.kt      NIO local entries (browser listing with sorted rows and empty state, favorites and recents validated in one attribute read)
 │   ├── EntryPresenceCache.kt off-thread validated favorites/recents memory cache (index invalidation token)
+│   ├── ListingState.kt      off-thread browser/category listing state (one compute per key, index invalidation token)
 │   └── Prefs.kt             settings, favorites, recents (in-memory cache synchronized with SharedPreferences)
 ├── share/FileShareProvider.kt  read-only content:// provider for "Open with" / "Share"
 └── ui/
@@ -258,6 +259,11 @@ app/src/main/java/fr/gestionnaire/fichiers/
 - File operations run on a single IO executor; results are posted back to the main thread with
   cancellation tokens (navigation, search, trash, duplicates, ZIP). Search input is coalesced
   (150 ms) and filtering/sorting/formatting run on the IO executor.
+- Folder browser and category listings (disk read or category query, plus sorting) run off the
+  UI thread through `ListingState`, keyed by screen, hidden-files setting and sort order, once
+  per render. Header counts and empty-folder states (empty, hidden-only, unreadable, missing)
+  come from the same ready listing; toggling list/grid or changing selection reuses it without
+  any new I/O. Navigation, pull-to-refresh and index invalidation discard in-flight results.
 - The in-memory storage index (`Android` and `.thumbnails` folders excluded) is invalidated
   after every write and rebuilt on demand. Its aggregates (counts and lists per category,
   type breakdown, top 15 largest files, normalized names for search) are precomputed once at
@@ -275,7 +281,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 190 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 199 JUnit 4 tests:
 
 - `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
   sorting (precomputed-key equivalence with the comparator for all modes and directions),
@@ -292,8 +298,9 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 190 JUnit 4 tests
   recents JSON (invalid entries ignored), capped recents merge;
 - `EntryTextsTest.kt`, `LocalEntriesTest.kt`: pure presentation texts (volume labels, file/folder
   subtitles, French counts, bounded percentages), adapter rows (`EntryRow`: full/compact
-  subtitles computed on demand) and NIO local entries (files, folders, hidden items, existing
-  favorites in order, recents without duplicates or folders);
+  subtitles computed on demand) and NIO local entries (files, folders, hidden items, browser
+  listing: missing path, empty/hidden-only/unreadable states, folders first and sort orders,
+  existing favorites in order, recents without duplicates or folders);
 - `StorageScannerTest.kt`: exact equivalence of the NIO scanner with the legacy `File.listFiles()`
   traversal on a temporary tree (entries, sizes, dates, order), nested/duplicate/missing roots in
   both orders, `DirectoryStream`/`listFiles` ordering, and symbolic links (files, folders, loops,
@@ -302,6 +309,10 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 190 JUnit 4 tests
 - `EntryPresenceCacheTest.kt`: validated favorites/recents cache (single load per version and
   token, no disk read on the calling thread, stale result filtered, revalidation after
   invalidation, loader failure, favorites subtitle call counter);
+- `ListingStateTest.kt`: off-thread screen listing state (compute only on the IO executor, single
+  compute per key while ready or in flight, publish via post before listener notification,
+  obsolete key/result discarded, reset and invalidation-token changes clear ready and in-flight
+  values and reschedule);
 - `TrashFilesTest.kt`: trash on a temporary folder (move, deduplicated ancestor, cleaned
   orphans, corrupted index, 30-day purge, restore with renamed conflict);
 - `ShareAccessTest.kt`: allowed share roots (volumes, trash, app-owned external folder only),
@@ -320,8 +331,9 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 190 JUnit 4 tests
   sort dialog and order inversion, new folder with duplicate validation, rename with validation
   then favorites/recents remapping, delete to trash then restore, navigation, state save/restore,
   tabs, 150 ms debounced search with filtered results, asynchronous display of validated
-  favorites/recents), and volumes/scanner/index (exclusions, hidden files, `IndexStore` cache and
-  refresh).
+  favorites/recents, empty and hidden-only folders with hidden-files toggle, sorted category
+  screen with grid toggle reusing the ready listing), and volumes/scanner/index (exclusions,
+  hidden files, `IndexStore` cache and refresh).
 
 Robolectric and `org.json` are declared as `testImplementation` only.
 `app/src/test/resources/robolectric.properties` pins `sdk=35` to use the locally available

@@ -3,8 +3,10 @@ package fr.gestionnaire.fichiers
 import fr.gestionnaire.fichiers.core.LocalEntries
 import fr.gestionnaire.fichiers.core.RecentItem
 import fr.gestionnaire.fichiers.model.FileCategory
+import fr.gestionnaire.fichiers.model.SortMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +87,96 @@ class LocalEntriesTest {
         assertFalse(all.getValue("sub").hidden)
 
         assertTrue(LocalEntries.visibleChildren(File(tmp.root, "inconnu"), showHidden = false).isEmpty())
+    }
+
+    @Test
+    fun browserListingReportsMissingPathOrNonDirectory() {
+        val missing = File(tmp.root, "absent")
+        assertEquals(
+            LocalEntries.DirListing.Missing,
+            LocalEntries.browserListing(missing, showHidden = false, mode = SortMode.NAME, ascending = true),
+        )
+
+        val file = File(tmp.root, "fichier.txt").apply { writeText("x") }
+        assertEquals(
+            LocalEntries.DirListing.Missing,
+            LocalEntries.browserListing(file, showHidden = true, mode = SortMode.DATE, ascending = false),
+        )
+    }
+
+    @Test
+    fun browserListingDistinguishesEmptyAndHiddenOnlyDirectories() {
+        val empty = File(tmp.root, "vide").apply { mkdirs() }
+        val emptyListing = LocalEntries.browserListing(empty, showHidden = false, mode = SortMode.NAME, ascending = true)
+        assertEquals(LocalEntries.DirListing.Present(emptyList(), LocalEntries.EmptyDir.EMPTY), emptyListing)
+        // Même avec les fichiers cachés activés, un dossier sans enfants reste vide.
+        val emptyAll = LocalEntries.browserListing(empty, showHidden = true, mode = SortMode.NAME, ascending = true)
+        assertEquals(LocalEntries.DirListing.Present(emptyList(), LocalEntries.EmptyDir.EMPTY), emptyAll)
+
+        val hiddenOnly = File(tmp.root, "cache").apply { mkdirs() }
+        File(hiddenOnly, ".secret.txt").writeText("x")
+        File(hiddenOnly, ".cacheDir").mkdirs()
+
+        val masked = LocalEntries.browserListing(hiddenOnly, showHidden = false, mode = SortMode.NAME, ascending = true)
+        assertEquals(LocalEntries.DirListing.Present(emptyList(), LocalEntries.EmptyDir.HIDDEN_ONLY), masked)
+
+        val revealed = LocalEntries.browserListing(hiddenOnly, showHidden = true, mode = SortMode.NAME, ascending = true)
+        assertTrue(revealed is LocalEntries.DirListing.Present)
+        val present = revealed as LocalEntries.DirListing.Present
+        assertEquals(listOf(".cacheDir", ".secret.txt"), present.entries.map { it.name })
+        assertTrue(present.entries.all { it.hidden })
+        assertNull(present.empty)
+    }
+
+    @Test
+    fun browserListingSortsFoldersFirstAndFiltersHiddenEntries() {
+        val dir = File(tmp.root, "tri").apply { mkdirs() }
+        fun dirEntry(name: String, modified: Long) = File(dir, name).apply {
+            mkdirs()
+            assertTrue(setLastModified(modified))
+        }
+        fun fileEntry(name: String, modified: Long) = File(dir, name).apply {
+            writeText(name)
+            assertTrue(setLastModified(modified))
+        }
+        dirEntry("zeta", 5_000L)
+        dirEntry("alpha", 1_000L)
+        fileEntry("a.txt", 2_000L)
+        fileEntry("b.jpg", 4_000L)
+        fileEntry("c.txt", 3_000L)
+        fileEntry(".hidden", 9_000L)
+
+        val byName = LocalEntries.browserListing(dir, showHidden = false, mode = SortMode.NAME, ascending = true)
+        val byNamePresent = byName as LocalEntries.DirListing.Present
+        assertNull(byNamePresent.empty)
+        assertEquals(
+            listOf("alpha", "zeta", "a.txt", "b.jpg", "c.txt"),
+            byNamePresent.entries.map { it.name },
+        )
+        assertEquals(listOf(true, true, false, false, false), byNamePresent.entries.map { it.isDir })
+
+        // Tri par date décroissant (défaut de l'application), dossiers toujours en tête.
+        val byDate = LocalEntries.browserListing(dir, showHidden = false, mode = SortMode.DATE, ascending = false)
+        assertEquals(
+            listOf("zeta", "alpha", "b.jpg", "c.txt", "a.txt"),
+            (byDate as LocalEntries.DirListing.Present).entries.map { it.name },
+        )
+
+        // Ordre inverse : les dossiers restent devant les fichiers.
+        val reversed = LocalEntries.browserListing(dir, showHidden = false, mode = SortMode.NAME, ascending = false)
+        assertEquals(
+            listOf("zeta", "alpha", "c.txt", "b.jpg", "a.txt"),
+            (reversed as LocalEntries.DirListing.Present).entries.map { it.name },
+        )
+
+        // Fichiers cachés inclus et triés avec les autres (le dossier caché reste en premier).
+        val withHidden = LocalEntries.browserListing(dir, showHidden = true, mode = SortMode.DATE, ascending = false)
+        val hiddenPresent = withHidden as LocalEntries.DirListing.Present
+        assertEquals(
+            listOf("zeta", "alpha", ".hidden", "b.jpg", "c.txt", "a.txt"),
+            hiddenPresent.entries.map { it.name },
+        )
+        assertTrue(hiddenPresent.entries.first { it.name == ".hidden" }.hidden)
     }
 
     @Test

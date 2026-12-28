@@ -7,7 +7,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsListView
 import android.widget.EditText
+import android.widget.GridView
 import android.widget.ListView
 import android.widget.Switch
 import android.widget.TextView
@@ -16,10 +18,12 @@ import fr.gestionnaire.fichiers.core.Prefs
 import fr.gestionnaire.fichiers.core.TrashStore
 import fr.gestionnaire.fichiers.model.SortMode
 import fr.gestionnaire.fichiers.ui.EntryAdapter
+import fr.gestionnaire.fichiers.ui.EntryRow
 import fr.gestionnaire.fichiers.ui.TrashAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -143,6 +147,19 @@ class MainActivityRobolectricTest {
         allViews(activity).filterIsInstance<ListView>().singleOrNull()
             ?: error("ListView de contenu introuvable")
 
+    /** Lignes de l'adaptateur de fichiers affiché (liste ou grille), null si absent. */
+    private fun entryRows(activity: MainActivity): List<EntryRow>? =
+        (allViews(activity).filterIsInstance<AbsListView>().singleOrNull()?.adapter as? EntryAdapter)?.rows
+
+    private fun clickEntry(activity: MainActivity, name: String) {
+        val list = allViews(activity).filterIsInstance<AbsListView>().singleOrNull()
+            ?: error("Liste de fichiers introuvable pour cliquer « $name »")
+        val adapter = list.adapter as EntryAdapter
+        val position = adapter.rows.indexOfFirst { it.entry.name == name }
+        assertTrue("Élément « $name » introuvable parmi ${adapter.rows.map { it.entry.name }}", position >= 0)
+        list.performItemClick(null, position, 0)
+    }
+
     private fun dialogTexts(dialog: android.app.Dialog): List<String> =
         allViews(dialog.window!!.decorView).filterIsInstance<TextView>().map { it.text?.toString() ?: "" }
 
@@ -163,7 +180,9 @@ class MainActivityRobolectricTest {
     private fun openPrimaryVolume(activity: MainActivity) {
         clickText(activity, "Stockage interne")
         awaitUntil("Le navigateur doit afficher la racine du volume") {
-            hasText(activity, "Nouveau dossier")
+            hasText(activity, "Nouveau dossier") &&
+                !hasText(activity, "Chargement du dossier…") &&
+                !hasText(activity, "Chargement…")
         }
     }
 
@@ -353,7 +372,7 @@ class MainActivityRobolectricTest {
         val created = File(root, "Archive 2026")
         awaitUntil("Le dossier créé doit exister sur le stockage") { created.isDirectory }
         awaitUntil("Le dossier créé doit être listé dans le navigateur") {
-            (contentList(activity).adapter as EntryAdapter).rows.any { it.entry.name == "Archive 2026" }
+            entryRows(activity)?.any { it.entry.name == "Archive 2026" } == true
         }
 
         // Nom déjà utilisé : le dialogue reste ouvert avec l'erreur.
@@ -419,8 +438,9 @@ class MainActivityRobolectricTest {
         }
         assertEquals("bonjour", dst.readText())
         awaitUntil("Le nouveau nom doit apparaître dans la liste") {
-            (contentList(activity).adapter as EntryAdapter).rows.any { it.entry.name == "convention.txt" }
+            entryRows(activity)?.any { it.entry.name == "convention.txt" } == true
         }
+        assertTrue(hasText(activity, "1 élément"))
     }
 
     @Test
@@ -540,5 +560,103 @@ class MainActivityRobolectricTest {
         assertEquals(listOf("recent.txt"), recentRows.map { it.entry.name })
         assertTrue(hasText(activity, "1 fichier"))
         assertFalse(hasText(activity, "Chargement des récents…"))
+    }
+
+    @Test
+    fun emptyAndHiddenOnlyFoldersShowTheirStateAndRevealHiddenEntries() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        File(root, "DossierVide").mkdirs()
+        val hiddenDir = File(root, "DossierCache").apply { mkdirs() }
+        File(hiddenDir, ".secret.txt").writeText("secret")
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("Les dossiers de test doivent être listés à la racine") {
+            val names = entryRows(activity)?.map { it.entry.name }.orEmpty()
+            names.contains("DossierVide") && names.contains("DossierCache")
+        }
+
+        // Dossier réellement vide : état vide dédié et sous-titre sans aller-retour disque.
+        clickEntry(activity, "DossierVide")
+        awaitUntil("Le dossier vide doit afficher son état vide") {
+            hasText(activity, "Dossier vide") &&
+                hasText(activity, "Ce dossier ne contient aucun élément.") &&
+                hasText(activity, "Aucun élément")
+        }
+        assertFalse(hasText(activity, "Chargement du dossier…"))
+        assertNull(entryRows(activity))
+
+        // Retour à la racine : le listing est recalculé hors thread puis réaffiché.
+        clickBack(activity)
+        awaitUntil("Le retour doit relister la racine") {
+            entryRows(activity)?.any { it.entry.name == "DossierCache" } == true
+        }
+
+        // Dossier ne contenant qu'un fichier caché : explication tant que les cachés sont masqués.
+        clickEntry(activity, "DossierCache")
+        awaitUntil("Le dossier à éléments cachés doit expliquer l'état vide") {
+            hasText(activity, "Dossier vide") &&
+                hasText(
+                    activity,
+                    "Ce dossier ne contient que des éléments cachés. Activez « Afficher les fichiers cachés » dans les paramètres.",
+                ) &&
+                hasText(activity, "Aucun élément")
+        }
+        assertNull(entryRows(activity))
+
+        // Activer les fichiers cachés depuis le menu d'affichage : nouveau listing, fichier révélé.
+        clickDesc(activity, "Options d'affichage")
+        val menu = ShadowDialog.getLatestDialog()
+        assertNotNull(menu)
+        assertTrue(menu.isShowing)
+        clickDialogText(menu, "Afficher les fichiers cachés")
+        assertFalse(menu.isShowing)
+        assertTrue(Prefs.showHidden(context))
+        awaitUntil("Le fichier caché doit apparaître après activation") {
+            entryRows(activity)?.map { it.entry.name } == listOf(".secret.txt")
+        }
+        assertTrue(hasText(activity, "1 élément"))
+        assertFalse(hasText(activity, "Chargement du dossier…"))
+    }
+
+    @Test
+    fun categoryScreenListsSortedIndexFilesOffThreadAndReusesListingForGridToggle() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        File(root, "rect.png").apply {
+            writeText("png")
+            assertTrue(setLastModified(1_000L))
+        }
+        File(root, "photo.jpg").apply {
+            writeText("jpg")
+            assertTrue(setLastModified(5_000L))
+        }
+        File(root, ".cache.jpg").writeText("hidden")
+
+        val activity = launch()
+        awaitUntil("L'accueil doit proposer la tuile Images") { hasText(activity, "Images") }
+        clickText(activity, "Images")
+
+        awaitUntil("La catégorie Images doit lister les fichiers triés par date décroissante") {
+            entryRows(activity)?.map { it.entry.name } == listOf("photo.jpg", "rect.png")
+        }
+        assertTrue(hasText(activity, "2 éléments"))
+        assertFalse(hasText(activity, "Chargement des fichiers…"))
+        assertFalse(hasText(activity, "Analyse du stockage…"))
+
+        // Basculer en grille garde la même clé et le même tri : le listing prêt est réutilisé.
+        clickDesc(activity, "Options d'affichage")
+        val menu = ShadowDialog.getLatestDialog()
+        assertNotNull(menu)
+        assertTrue(menu.isShowing)
+        clickDialogText(menu, "Vue en grille")
+        assertFalse(menu.isShowing)
+        assertTrue(Prefs.gridView(context))
+        val grid = allViews(activity).filterIsInstance<AbsListView>().singleOrNull()
+        assertTrue("La vue grille doit être affichée", grid is GridView)
+        assertFalse(hasText(activity, "Chargement des fichiers…"))
+        assertEquals(listOf("photo.jpg", "rect.png"), entryRows(activity)?.map { it.entry.name })
+        assertTrue(hasText(activity, "2 éléments"))
     }
 }

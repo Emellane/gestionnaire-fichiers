@@ -48,6 +48,7 @@ import fr.gestionnaire.fichiers.core.FileTypes
 import fr.gestionnaire.fichiers.core.Formatters
 import fr.gestionnaire.fichiers.core.IndexQueries
 import fr.gestionnaire.fichiers.core.IndexStore
+import fr.gestionnaire.fichiers.core.ListingState
 import fr.gestionnaire.fichiers.core.LocalEntries
 import fr.gestionnaire.fichiers.core.Names
 import fr.gestionnaire.fichiers.core.Prefs
@@ -86,6 +87,21 @@ import java.util.concurrent.Executors
 private const val REQ_PERM_LEGACY = 41
 private const val MAX_SEARCH_RESULTS = 1500
 private const val SEARCH_DEBOUNCE_MS = 150L
+
+/** Clé d'un listing navigateur ou catégorie : écran, fichiers cachés et tri. */
+private data class ListingKey(
+    val dest: Dest,
+    val showHidden: Boolean,
+    val mode: SortMode,
+    val ascending: Boolean,
+)
+
+/** Listing prêt : lignes à afficher et états particuliers du navigateur. */
+private class ListingResult(
+    val rows: List<EntryRow>,
+    val missing: Boolean = false,
+    val empty: LocalEntries.EmptyDir? = null,
+)
 
 /**
  * Activité unique du gestionnaire de fichiers.
@@ -170,6 +186,9 @@ class MainActivity : Activity() {
     private var indexRequested = false
     private lateinit var presence: EntryPresenceCache
 
+    // --- Listes navigateur / catégorie (calculées hors thread UI) -------------
+    private lateinit var listings: ListingState<ListingKey, ListingResult>
+
     // =======================================================================
     // Cycle de vie
     // =======================================================================
@@ -185,6 +204,12 @@ class MainActivity : Activity() {
             invalidationToken = { IndexStore.generation },
         )
         presence.listener = { onPresenceUpdated() }
+        listings = ListingState(
+            io = IO,
+            post = { main.post(it) },
+            invalidationToken = { IndexStore.generation },
+        )
+        listings.listener = { onListingReady() }
         lastPermission = hasStoragePermission()
         buildLayout()
         restoreFrom(savedInstanceState)
@@ -322,6 +347,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         if (::presence.isInitialized) presence.listener = null
+        if (::listings.isInitialized) listings.listener = null
         for (h in progressHandles.toList()) h.dismissNow()
         progressHandles.clear()
         super.onDestroy()
@@ -417,6 +443,7 @@ class MainActivity : Activity() {
      * l'écran courant (hors recherche, traitée à part) qui sont vidés pour forcer leur rechargement.
      */
     private fun resetScreenState(refreshing: Boolean = false) {
+        listings.reset()
         val d = dest
         if (!refreshing && d !is Dest.Search) {
             searchUiActive = false
@@ -601,6 +628,13 @@ class MainActivity : Activity() {
         render()
     }
 
+    /** Rafraîchit l'écran quand le listing hors thread du navigateur ou d'une catégorie aboutit. */
+    private fun onListingReady() {
+        if (isDestroyed || isFinishing) return
+        val d = dest
+        if (d is Dest.Browser || d is Dest.Category) render()
+    }
+
     // =======================================================================
     // Barres (haut / bas)
     // =======================================================================
@@ -650,13 +684,13 @@ class MainActivity : Activity() {
                 buildBottomNav(d.index)
             }
             is Dest.Browser -> {
-                val dir = File(d.dir)
-                val count = if (dir.isDirectory) visibleChildren(dir, Prefs.showHidden(this)).size else 0
+                val listing = listings.peek(listingKey(d))
                 val subtitle = when {
-                    !dir.isDirectory -> "Dossier introuvable"
-                    count == 0 -> "Aucun élément"
-                    count == 1 -> "1 élément"
-                    else -> "${formatCount(count)} éléments"
+                    listing == null -> "Chargement…"
+                    listing.missing -> "Dossier introuvable"
+                    listing.rows.isEmpty() -> "Aucun élément"
+                    listing.rows.size == 1 -> "1 élément"
+                    else -> "${formatCount(listing.rows.size)} éléments"
                 }
                 screenTop(
                     dirTitle(d.dir),
@@ -670,8 +704,8 @@ class MainActivity : Activity() {
                 buildBrowserBottomBar(d.dir)
             }
             is Dest.Category -> {
-                val index = IndexStore.peek()
-                val count = if (index == null) null else IndexQueries.categoryEntries(index, d.key, Prefs.showHidden(this)).size
+                val listing = listings.peek(listingKey(d))
+                val count = if (IndexStore.peek() == null || listing == null) null else listing.rows.size
                 val subtitle = when (count) {
                     null -> "Chargement…"
                     0 -> "Aucun élément"
@@ -1259,21 +1293,33 @@ class MainActivity : Activity() {
         col.addView(buildCrumbs(d.dir), LinearLayout.LayoutParams(MATCH, WRAP))
         val host = FrameLayout(this)
         col.addView(host, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val dir = File(d.dir)
-        if (!dir.exists() || !dir.isDirectory) {
+        val key = listingKey(d)
+        val listing = listings.get(key) {
+            val result = try {
+                LocalEntries.browserListing(File(d.dir), key.showHidden, key.mode, key.ascending)
+            } catch (_: Throwable) {
+                LocalEntries.DirListing.Missing
+            }
+            when (result) {
+                LocalEntries.DirListing.Missing -> ListingResult(emptyList(), missing = true)
+                is LocalEntries.DirListing.Present -> ListingResult(
+                    rows = result.entries.map { EntryRow.browser(it) },
+                    empty = result.empty,
+                )
+            }
+        }
+        if (listing == null) {
+            host.addView(Ui.loadingState(this, "Chargement du dossier…"))
+            return
+        }
+        if (listing.missing) {
             host.addView(Ui.emptyState(this, R.drawable.ic_folder, "Dossier introuvable", "Ce dossier n'existe plus ou n'est pas accessible."))
             return
         }
-        val showHidden = Prefs.showHidden(this)
-        val children = visibleChildren(dir, showHidden)
-        val order = Prefs.sortResolved(this)
-        val sorted = EntrySort.sorted(children, order.mode, order.ascending) { it }
-        if (sorted.isEmpty()) {
-            val anyHidden = !showHidden && runCatching { dir.listFiles()?.any { it.name.startsWith(".") } ?: false }.getOrDefault(false)
-            val canRead = dir.canRead()
-            val (icon, title, msg) = when {
-                !canRead -> Triple(R.drawable.ic_folder, "Accès refusé", "Ce dossier ne peut pas être lu.")
-                anyHidden -> Triple(
+        if (listing.rows.isEmpty()) {
+            val (icon, title, msg) = when (listing.empty) {
+                LocalEntries.EmptyDir.UNREADABLE -> Triple(R.drawable.ic_folder, "Accès refusé", "Ce dossier ne peut pas être lu.")
+                LocalEntries.EmptyDir.HIDDEN_ONLY -> Triple(
                     R.drawable.ic_folder_open,
                     "Dossier vide",
                     "Ce dossier ne contient que des éléments cachés. Activez « Afficher les fichiers cachés » dans les paramètres.",
@@ -1283,8 +1329,7 @@ class MainActivity : Activity() {
             host.addView(Ui.emptyState(this, icon, title, msg))
             return
         }
-        val rows = sorted.map { EntryRow.browser(it) }
-        buildEntryList(host, rows, allowGrid = true)
+        buildEntryList(host, listing.rows, allowGrid = true)
     }
 
     private fun buildCrumbs(dirPath: String): HorizontalScrollView =
@@ -1300,10 +1345,28 @@ class MainActivity : Activity() {
             ensureIndex()
             return
         }
-        val entries = IndexQueries.categoryEntries(index, d.key, Prefs.showHidden(this))
-        val order = Prefs.sortResolved(this)
-        val sorted = EntrySort.sorted(entries, order.mode, order.ascending) { it }
-        if (sorted.isEmpty()) {
+        val key = listingKey(d)
+        val rootsSnapshot = roots
+        val listing = listings.get(key) {
+            val sorted: List<FileEntry> = try {
+                EntrySort.sorted(
+                    IndexQueries.categoryEntries(index, d.key, key.showHidden),
+                    key.mode,
+                    key.ascending,
+                ) { it }
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            ListingResult(sorted.map { EntryRow.located(it, rootsSnapshot) })
+        }
+        if (listing == null) {
+            contentHost.addView(
+                Ui.loadingState(this, "Chargement des fichiers…"),
+                FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER),
+            )
+            return
+        }
+        if (listing.rows.isEmpty()) {
             val msg = when (d.key) {
                 CategoryKey.DOWNLOADS -> "Aucun fichier trouvé dans les dossiers Download ou Downloads."
                 else -> "Aucun fichier de type « ${Ui.keyLabel(d.key)} » trouvé pour le moment."
@@ -1313,7 +1376,7 @@ class MainActivity : Activity() {
         }
         val host = FrameLayout(this)
         contentHost.addView(host, FrameLayout.LayoutParams(MATCH, MATCH))
-        buildEntryList(host, sorted.map { EntryRow.located(it, roots) }, allowGrid = true)
+        buildEntryList(host, listing.rows, allowGrid = true)
     }
 
     private fun renderSearch(d: Dest.Search) {
@@ -2813,8 +2876,11 @@ class MainActivity : Activity() {
         imm.hideSoftInputFromWindow(token, 0)
     }
 
-    private fun visibleChildren(dir: File, showHidden: Boolean): List<FileEntry> =
-        LocalEntries.visibleChildren(dir, showHidden)
+    /** Clé de listing pour l'écran [d] avec les préférences d'affichage et de tri courantes. */
+    private fun listingKey(d: Dest): ListingKey {
+        val order = Prefs.sortResolved(this)
+        return ListingKey(d, Prefs.showHidden(this), order.mode, order.ascending)
+    }
 
     private fun locationOf(path: String): String = EntryTexts.locationOf(path, roots)
 

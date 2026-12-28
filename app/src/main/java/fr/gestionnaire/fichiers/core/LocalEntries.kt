@@ -2,6 +2,7 @@ package fr.gestionnaire.fichiers.core
 
 import fr.gestionnaire.fichiers.model.FileCategory
 import fr.gestionnaire.fichiers.model.FileEntry
+import fr.gestionnaire.fichiers.model.SortMode
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
@@ -11,6 +12,18 @@ import java.nio.file.attribute.BasicFileAttributes
  * (dossier courant, éléments récents). Sans dépendance Android.
  */
 object LocalEntries {
+
+    /** Raison pour laquelle un dossier existant n'a aucun élément visible. */
+    enum class EmptyDir { UNREADABLE, HIDDEN_ONLY, EMPTY }
+
+    /** Résultat du listing d'un dossier pour le navigateur. */
+    sealed class DirListing {
+        /** Dossier absent ou qui n'est pas un dossier. */
+        object Missing : DirListing()
+
+        /** Dossier présent : [entries] visibles et triées, [empty] renseigné si la liste est vide. */
+        data class Present(val entries: List<FileEntry>, val empty: EmptyDir?) : DirListing()
+    }
 
     fun entryOf(file: File): FileEntry {
         val isDir = runCatching { file.isDirectory }.getOrDefault(false)
@@ -26,9 +39,12 @@ object LocalEntries {
         )
     }
 
-    fun visibleChildren(dir: File, showHidden: Boolean): List<FileEntry> {
-        val children = runCatching { dir.listFiles() }.getOrNull() ?: return emptyList()
-        val out = ArrayList<FileEntry>()
+    fun visibleChildren(dir: File, showHidden: Boolean): List<FileEntry> =
+        entriesOf(runCatching { dir.listFiles() }.getOrNull(), showHidden)
+
+    private fun entriesOf(children: Array<File>?, showHidden: Boolean): List<FileEntry> {
+        if (children == null) return emptyList()
+        val out = ArrayList<FileEntry>(children.size)
         for (f in children) {
             val name = f.name
             if (!showHidden && name.startsWith(".")) continue
@@ -46,6 +62,26 @@ object LocalEntries {
             )
         }
         return out
+    }
+
+    /**
+     * Liste un dossier pour le navigateur : dossier absent, ou entrées visibles triées avec la
+     * raison de l'état vide. Lecture disque et tri : à appeler hors du thread UI.
+     */
+    fun browserListing(dir: File, showHidden: Boolean, mode: SortMode, ascending: Boolean): DirListing {
+        if (!dir.isDirectory) return DirListing.Missing
+        val raw = runCatching { dir.listFiles() }.getOrNull()
+        val children = entriesOf(raw, showHidden)
+        if (children.isEmpty()) {
+            val anyHidden = !showHidden && raw?.any { it.name.startsWith(".") } == true
+            val empty = when {
+                !dir.canRead() -> EmptyDir.UNREADABLE
+                anyHidden -> EmptyDir.HIDDEN_ONLY
+                else -> EmptyDir.EMPTY
+            }
+            return DirListing.Present(emptyList(), empty)
+        }
+        return DirListing.Present(EntrySort.sorted(children, mode, ascending) { it }, null)
     }
 
     /** Attributs d'une entrée en suivant les liens symboliques, ou null si elle est absente/illisible. */

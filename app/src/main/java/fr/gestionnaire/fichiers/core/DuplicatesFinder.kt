@@ -4,16 +4,24 @@ import fr.gestionnaire.fichiers.model.DuplicateGroup
 import fr.gestionnaire.fichiers.model.FileEntry
 import java.io.File
 import java.io.FileInputStream
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 
 /**
  * Détection des doublons : regroupement par taille réelle, empreinte rapide des 64 premiers Kio,
  * puis empreinte SHA-256 complète pour confirmer.
  *
+ * Les fichiers de taille ≤ 64 Kio sont hachés en une seule passe : leur empreinte rapide couvre
+ * tout leur contenu et sert directement de SHA-256 complet. Au-delà, l'empreinte rapide n'est
+ * qu'un filtre et seuls les fichiers partageant la même empreinte sont relus en entier.
+ *
  * Sécurité :
  * - un même fichier n'est jamais compté deux fois (déduplication par chemin canonique) ;
- * - la taille réelle est relue sur le disque (l'index en mémoire peut être périmé) ;
- * - un fichier modifié pendant sa lecture est écarté ;
+ * - la taille réelle est relue sur le disque en une seule lecture d'attributs (l'index en
+ *   mémoire peut être périmé) ;
+ * - un fichier modifié, tronqué ou agrandi pendant sa lecture est écarté (taille et date de
+ *   modification comparées après lecture) ;
  * - seuls des contenus strictement identiques (SHA-256 complet) forment un groupe ;
  * - la copie la plus ancienne (probable original) est placée en premier dans chaque groupe,
  *   c'est elle qui est conservée par défaut.
@@ -21,104 +29,177 @@ import java.security.MessageDigest
 object DuplicatesFinder {
 
     private const val QUICK_BYTES = 64 * 1024
+    private const val FULL_BUFFER_BYTES = 128 * 1024
+    private const val HEX_DIGITS = "0123456789abcdef"
+
+    private class Candidate(
+        val entry: FileEntry,
+        val file: File,
+        val size: Long,
+        val modified: Long,
+    )
 
     fun find(files: List<FileEntry>, onProgress: ((Int) -> Unit)? = null): List<DuplicateGroup> {
-        val seen = HashSet<String>()
-        val candidates = ArrayList<FileEntry>()
+        val candidates = ArrayList<Candidate>()
+        val countBySize = HashMap<Long, Int>()
         for (entry in files) {
             if (entry.isDir || entry.hidden || entry.name.startsWith(".")) continue
             val file = File(entry.path)
-            if (!file.isFile) continue
-            val length = runCatching { file.length() }.getOrDefault(0L)
+            val attrs = attributesOf(file) ?: continue
+            if (!attrs.isRegularFile) continue
+            val length = attrs.size()
             if (length <= 0L) continue
-            val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
-            if (!seen.add(canonical)) continue
-            val modified = runCatching { file.lastModified() }.getOrDefault(entry.lastModified)
-            candidates.add(entry.copy(size = length, lastModified = modified))
+            val modified = attrs.lastModifiedTime().toMillis()
+            candidates.add(Candidate(entry.copy(size = length, lastModified = modified), file, length, modified))
+            countBySize[length] = (countBySize[length] ?: 0) + 1
         }
-        val bySize = candidates.groupBy { it.size }.filterValues { it.size > 1 }
-        if (bySize.isEmpty()) return emptyList()
 
+        // Déduplication par chemin canonique, résolue seulement pour les tailles en double :
+        // un fichier de taille unique ne peut former aucun groupe.
+        val bySize = LinkedHashMap<Long, MutableList<Candidate>>()
+        val seen = HashSet<String>()
+        for (candidate in candidates) {
+            if ((countBySize[candidate.size] ?: 0) < 2) continue
+            val canonical = canonicalPath(candidate.file)
+            if (!seen.add(canonical)) continue
+            bySize.getOrPut(candidate.size) { ArrayList() }.add(candidate)
+        }
+        val sizeGroups = bySize.filterValues { it.size > 1 }
+        if (sizeGroups.isEmpty()) return emptyList()
+
+        val digest = MessageDigest.getInstance("SHA-256")
         val groups = ArrayList<DuplicateGroup>()
-        val total = bySize.values.sumOf { it.size }
+        val total = sizeGroups.values.sumOf { it.size }
+        val quickBuffer = ByteArray(QUICK_BYTES)
+        var fullBuffer: ByteArray? = null
         var done = 0
-        for ((size, sameSize) in bySize) {
-            val byQuick = HashMap<String, MutableList<FileEntry>>()
-            for (entry in sameSize) {
-                val quick = quickDigest(File(entry.path), size)
+        for ((size, sameSize) in sizeGroups) {
+            val byQuick = HashMap<String, MutableList<Candidate>>()
+            for (candidate in sameSize) {
+                val quick = quickDigest(candidate, quickBuffer, digest)
                 done++
-                if (done % 8 == 0 || done == total) onProgress?.invoke(done * 100 / total.coerceAtLeast(1))
+                if (done % 8 == 0 || done == total) onProgress?.invoke(done * 100 / total)
                 if (quick == null) continue
-                byQuick.getOrPut(quick) { ArrayList() }.add(entry)
+                byQuick.getOrPut(quick) { ArrayList() }.add(candidate)
             }
+            if (size <= QUICK_BYTES) {
+                // Le contenu entier a été haché : l'empreinte rapide est le SHA-256 complet.
+                for ((hash, duplicates) in byQuick) {
+                    if (duplicates.size > 1) addGroup(groups, hash, size, duplicates)
+                }
+                continue
+            }
+            val buffer = fullBuffer ?: ByteArray(FULL_BUFFER_BYTES).also { fullBuffer = it }
             for (quickGroup in byQuick.values) {
                 if (quickGroup.size < 2) continue
-                val byFull = HashMap<String, MutableList<FileEntry>>()
-                for (entry in quickGroup) {
-                    val full = fullDigest(File(entry.path), size)
-                    if (full == null) continue
-                    byFull.getOrPut(full) { ArrayList() }.add(entry)
+                val byFull = HashMap<String, MutableList<Candidate>>()
+                for (candidate in quickGroup) {
+                    val full = fullDigest(candidate, buffer, digest) ?: continue
+                    byFull.getOrPut(full) { ArrayList() }.add(candidate)
                 }
                 for ((hash, duplicates) in byFull) {
-                    if (duplicates.size > 1) {
-                        val sorted = duplicates.sortedWith(
-                            compareBy<FileEntry> { it.lastModified }.thenBy { it.path },
-                        )
-                        groups.add(DuplicateGroup(hash, size, sorted))
-                    }
+                    if (duplicates.size > 1) addGroup(groups, hash, size, duplicates)
                 }
             }
         }
         return groups.sortedByDescending { it.size * (it.files.size - 1) }
     }
 
-    private fun quickDigest(file: File, size: Long): String? {
+    private fun addGroup(
+        groups: MutableList<DuplicateGroup>,
+        hash: String,
+        size: Long,
+        duplicates: List<Candidate>,
+    ) {
+        val sorted = duplicates.map { it.entry }.sortedWith(
+            compareBy<FileEntry> { it.lastModified }.thenBy { it.path },
+        )
+        groups.add(DuplicateGroup(hash, size, sorted))
+    }
+
+    /**
+     * Empreinte rapide des premiers Kio (tout le contenu si le fichier tient dans [QUICK_BYTES]).
+     * Renvoie null si le fichier a changé pendant la lecture ou n'a pas fourni le nombre d'octets
+     * attendu.
+     */
+    private fun quickDigest(candidate: Candidate, buffer: ByteArray, digest: MessageDigest): String? {
         return try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(file).use { input ->
-                val buffer = ByteArray(QUICK_BYTES)
-                var remaining = QUICK_BYTES
+            val limit = minOf(candidate.size, QUICK_BYTES.toLong()).toInt()
+            digest.reset()
+            var bytesRead = 0
+            FileInputStream(candidate.file).use { input ->
+                var remaining = limit
                 while (remaining > 0) {
-                    val read = input.read(buffer, 0, minOf(remaining, buffer.size))
+                    val read = input.read(buffer, 0, remaining)
                     if (read <= 0) break
                     digest.update(buffer, 0, read)
                     remaining -= read
+                    bytesRead += read
                 }
             }
-            val bytes = digest.digest()
-            digestHex(bytes) + ":" + size
+            if (bytesRead != limit) return null
+            if (!unchanged(candidate)) return null
+            digestHex(digest.digest())
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun fullDigest(file: File, expectedSize: Long): String? {
+    private fun fullDigest(candidate: Candidate, buffer: ByteArray, digest: MessageDigest): String? {
         return try {
-            if (runCatching { file.length() }.getOrDefault(-1L) != expectedSize) return null
-            val digest = MessageDigest.getInstance("SHA-256")
+            digest.reset()
             var total = 0L
-            FileInputStream(file).use { input ->
-                val buffer = ByteArray(128 * 1024)
+            FileInputStream(candidate.file).use { input ->
                 while (true) {
                     val read = input.read(buffer)
                     if (read <= 0) break
-                    digest.update(buffer, 0, read)
                     total += read
+                    // Fichier agrandi pendant la lecture : inutile de continuer.
+                    if (total > candidate.size) return null
+                    digest.update(buffer, 0, read)
                 }
             }
             // Fichier tronqué, agrandi ou modifié pendant la lecture : on ne conclut pas.
-            if (total != expectedSize) return null
-            if (runCatching { file.length() }.getOrDefault(-1L) != expectedSize) return null
-            val bytes = digest.digest()
-            digestHex(bytes)
+            if (total != candidate.size) return null
+            if (!unchanged(candidate)) return null
+            digestHex(digest.digest())
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun digestHex(bytes: ByteArray): String {
-        val sb = StringBuilder(bytes.size * 2)
-        for (b in bytes) sb.append(String.format("%02x", b))
-        return sb.toString()
+    /**
+     * Relit les attributs après lecture : la taille et la date de modification doivent être
+     * identiques à celles relevées au recensement, sinon le fichier est écarté.
+     */
+    private fun unchanged(candidate: Candidate): Boolean {
+        val attrs = attributesOf(candidate.file) ?: return false
+        return attrs.isRegularFile &&
+            attrs.size() == candidate.size &&
+            attrs.lastModifiedTime().toMillis() == candidate.modified
+    }
+
+    /** Attributs d'une entrée en suivant les liens symboliques, ou null si elle est absente/illisible. */
+    private fun attributesOf(file: File): BasicFileAttributes? = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun canonicalPath(file: File): String = try {
+        file.canonicalPath
+    } catch (_: Exception) {
+        file.absolutePath
+    }
+
+    internal fun digestHex(bytes: ByteArray): String {
+        val out = CharArray(bytes.size * 2)
+        var i = 0
+        for (b in bytes) {
+            val value = b.toInt() and 0xFF
+            out[i++] = HEX_DIGITS[value ushr 4]
+            out[i++] = HEX_DIGITS[value and 0x0F]
+        }
+        return String(out)
     }
 }

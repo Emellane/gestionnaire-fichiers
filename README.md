@@ -52,15 +52,17 @@ The launcher icon uses the champagne folder on `#20232A`.
   and colored tiles.
 - **Storage**: usage gauges per volume (internal storage + SD card).
 - **Storage analysis**: breakdown by type, largest files, and **duplicates**
-  (fast fingerprint followed by full SHA-256; copies are moved to the trash).
+  (files up to 64 KiB are hashed once with full SHA-256; larger files use a 64 KiB
+  fingerprint followed by full SHA-256; copies are moved to the trash).
 
 ### Duplicates (safeguards)
 
 - Only files with **strictly identical content** (full SHA-256) are grouped together;
   hidden and empty files and folders are ignored, and the same file is never counted twice
   (deduplication by canonical path).
-- The actual size is read from disk (a stale index is harmless), and a file modified during
-  reading is discarded.
+- The actual size is read from disk (a stale index is harmless), and a file modified,
+  truncated or grown during reading is discarded (size and modification time are re-checked
+  after reading).
 - **At least one copy always remains in place per group**: the oldest copy (likely the
   original) is kept by default, and checking the last unchecked copy of a group is blocked.
   Moving to the 30-day restorable trash is also refused for safety if a group were to become
@@ -138,7 +140,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 201 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 207 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -235,7 +237,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 │   ├── TrashStore.kt        trash (move, restore, purge)
 │   ├── ZipUtils.kt          creation, listing, safe extraction (zip slip protection)
 │   ├── FileOps.kt           recursive copy/move/delete
-│   ├── DuplicatesFinder.kt  duplicates (size → fast fingerprint → SHA-256)
+│   ├── DuplicatesFinder.kt  duplicates (size → one-pass SHA-256 ≤ 64 KiB, prefix filter → full SHA-256 above)
 │   ├── DuplicateSelection.kt safe selection (one copy kept per group)
 │   ├── IndexQueries.kt      index queries (categories, search, analysis)
 │   ├── IndexStats.kt        precomputed per-index aggregates (categories, breakdown, top 15, normalized names)
@@ -264,6 +266,12 @@ app/src/main/java/fr/gestionnaire/fichiers/
   per render. Header counts and empty-folder states (empty, hidden-only, unreadable, missing)
   come from the same ready listing; toggling list/grid or changing selection reuses it without
   any new I/O. Navigation, pull-to-refresh and index invalidation discard in-flight results.
+- Duplicate detection reads one attribute record per candidate (`Files.readAttributes`),
+  resolves canonical paths only for files sharing a size, and reuses one SHA-256 digest and
+  two buffers across the scan. Hex encoding uses a direct lookup instead of `String.format`.
+  Files up to 64 KiB are hashed in a single pass (their fingerprint is the full SHA-256);
+  larger files keep the 64 KiB prefix filter before the full hash. Size and modification time
+  are re-checked after each read so changed files are discarded.
 - The in-memory storage index (`Android` and `.thumbnails` folders excluded) is invalidated
   after every write and rebuilt on demand. Its aggregates (counts and lists per category,
   type breakdown, top 15 largest files, normalized names for search) are precomputed once at
@@ -281,7 +289,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 201 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 207 JUnit 4 tests:
 
 - `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
   sorting (folded name/extension keys ignoring case, accents and ligatures without `Collator`,
@@ -290,8 +298,10 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 201 JUnit 4 tests
   accent-insensitive search (fast normalization equivalent on ASCII and Unicode), 30-day rule,
   ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive), file
   operations (unique names, copy/move into itself refused), duplicates (content, hidden/empty
-  files, large files with common prefix, same path counted once, stale index size, oldest copy
-  kept, "one copy remains" safeguard), index queries (precomputed aggregate equivalence with
+  files, large files with common prefix or differing first 64 KiB block, 64 KiB boundary,
+  lowercase fixed-width SHA-256 hex, canonical path counted once even from an alias path,
+  stale index size, oldest copy kept, progress bounds, "one copy remains" safeguard), index
+  queries (precomputed aggregate equivalence with
   reference semantics: empty index, single entry, folders only, all hidden, equal sizes,
   limits beyond top 15, scoped search and synthetic index);
 - `DestCodecTest.kt`, `PathRemapTest.kt`: screen codec (tab bounds, search containing `:`,
@@ -349,7 +359,7 @@ Android 15 jar.
 - The launcher icon is a generic adaptive vector (folder) without a bitmap image.
 - Search covers file and folder names, not file contents.
 - Empty and hidden files are ignored by duplicate detection; only strictly identical contents
-  (size + fast fingerprint + full SHA-256) are grouped.
+  are grouped (size + full SHA-256, with a 64 KiB prefix prefilter above that size).
 
 ## License
 

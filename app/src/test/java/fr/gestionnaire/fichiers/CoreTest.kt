@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -761,6 +762,116 @@ class DuplicatesFinderTest {
         val groups = DuplicatesFinder.find(entries)
         assertEquals(1, groups.size)
         assertEquals("original.bin", groups.first().files.first().name)
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+            (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+        }
+
+    @Test
+    fun digestHexFormatsUnsignedBytesAsLowerCaseFixedWidth() {
+        val bytes = byteArrayOf(0x00, 0x0f, 0x0a, 0x7f, 0x80.toByte(), 0xa5.toByte(), 0xff.toByte())
+        assertEquals("000f0a7f80a5ff", DuplicatesFinder.digestHex(bytes))
+        assertEquals("", DuplicatesFinder.digestHex(ByteArray(0)))
+
+        val hash = DuplicatesFinder.digestHex(MessageDigest.getInstance("SHA-256").digest("abc".toByteArray()))
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hash)
+        assertEquals(64, hash.length)
+        assertTrue(hash.all { it in '0'..'9' || it in 'a'..'f' })
+    }
+
+    @Test
+    fun smallFilesAreHashedOnceWithWholeContentAsFullSha256() {
+        val root = tmp.root
+        val bytes = byteArrayOf(0x00, 0x01, 0x0f, 0x7f, 0x80.toByte(), 0xa5.toByte(), 0xff.toByte()) +
+            ByteArray(1_000) { (it % 251).toByte() }
+        val a = File(root, "a.bin").apply { writeBytes(bytes) }
+        val b = File(root, "b.bin").apply { writeBytes(bytes) }
+        val c = File(root, "c.bin").apply { writeBytes(bytes.copyOf().also { it[0] = 1 }) }
+
+        val groups = DuplicatesFinder.find(listOf(a, b, c).map { entryOf(it) })
+        assertEquals(1, groups.size)
+        assertEquals(setOf("a.bin", "b.bin"), groups.first().files.map { it.name }.toSet())
+        assertEquals(bytes.size.toLong(), groups.first().size)
+        assertEquals(sha256Hex(bytes), groups.first().hash)
+    }
+
+    @Test
+    fun quickHashBoundarySplitsSmallAndLargeFilesCorrectly() {
+        val root = tmp.root
+        val boundary = 64 * 1024
+        val content = ByteArray(boundary) { (it % 251).toByte() }
+        val a = File(root, "a.bin").apply { writeBytes(content) }
+        val b = File(root, "b.bin").apply { writeBytes(content) }
+        val lastDifferent = File(root, "last.bin").apply {
+            writeBytes(content.copyOf().also { it[boundary - 1] = (it[boundary - 1] + 1).toByte() })
+        }
+
+        val smallGroups = DuplicatesFinder.find(listOf(a, b, lastDifferent).map { entryOf(it) })
+        assertEquals(1, smallGroups.size)
+        assertEquals(setOf("a.bin", "b.bin"), smallGroups.first().files.map { it.name }.toSet())
+        assertEquals(sha256Hex(content), smallGroups.first().hash)
+
+        val above = ByteArray(boundary + 1) { (it % 251).toByte() }
+        val x = File(root, "x.bin").apply { writeBytes(above) }
+        val y = File(root, "y.bin").apply { writeBytes(above) }
+        val z = File(root, "z.bin").apply {
+            writeBytes(above.copyOf().also { it[boundary] = (it[boundary] + 1).toByte() })
+        }
+
+        val largeGroups = DuplicatesFinder.find(listOf(x, y, z).map { entryOf(it) })
+        assertEquals(1, largeGroups.size)
+        assertEquals(setOf("x.bin", "y.bin"), largeGroups.first().files.map { it.name }.toSet())
+        assertEquals(sha256Hex(above), largeGroups.first().hash)
+    }
+
+    @Test
+    fun sameSizeLargeFilesDifferingInFirstQuickBlockAreSeparated() {
+        val root = tmp.root
+        val base = ByteArray(70_000) { (it % 251).toByte() }
+        val other = base.copyOf().also { it[10] = (it[10] + 1).toByte() }
+        val a1 = File(root, "a1.bin").apply { writeBytes(base) }
+        val a2 = File(root, "a2.bin").apply { writeBytes(base) }
+        val b1 = File(root, "b1.bin").apply { writeBytes(other) }
+        val b2 = File(root, "b2.bin").apply { writeBytes(other) }
+
+        val groups = DuplicatesFinder.find(listOf(a1, b1, a2, b2).map { entryOf(it) })
+        assertEquals(2, groups.size)
+        val byHash = groups.associateBy { it.hash }
+        assertEquals(setOf("a1.bin", "a2.bin"), byHash.getValue(sha256Hex(base)).files.map { it.name }.toSet())
+        assertEquals(setOf("b1.bin", "b2.bin"), byHash.getValue(sha256Hex(other)).files.map { it.name }.toSet())
+    }
+
+    @Test
+    fun sameCanonicalFileUnderTwoEntryPathsIsCountedOnce() {
+        val root = tmp.root
+        val dir = File(root, "sub").apply { mkdirs() }
+        val original = File(root, "unique.bin").apply { writeText("meme contenu") }
+        val alias = File(dir, "../unique.bin")
+        val copy = File(root, "copie.bin").apply { writeText("meme contenu") }
+
+        assertEquals(alias.canonicalPath, original.canonicalPath)
+        val groups = DuplicatesFinder.find(listOf(entryOf(original), entryOf(alias), entryOf(copy)))
+        assertEquals(1, groups.size)
+        assertEquals(2, groups.first().files.size)
+        assertEquals(setOf("unique.bin", "copie.bin"), groups.first().files.map { it.name }.toSet())
+    }
+
+    @Test
+    fun progressEndsAtHundredAndIgnoresUniqueSizes() {
+        val root = tmp.root
+        val entries = ArrayList<FileEntry>()
+        for (i in 0 until 9) {
+            entries.add(entryOf(File(root, "p$i.bin").apply { writeText("unique-$i") }))
+        }
+        entries.add(entryOf(File(root, "solo.bin").apply { writeText("solo") }))
+
+        val progress = ArrayList<Int>()
+        DuplicatesFinder.find(entries) { progress.add(it) }
+        assertTrue(progress.isNotEmpty())
+        assertTrue(progress.all { it in 0..100 })
+        assertEquals(100, progress.last())
     }
 }
 

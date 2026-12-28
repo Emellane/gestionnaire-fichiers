@@ -1284,6 +1284,78 @@ class IndexQueriesTest {
     }
 
     @Test
+    fun singlePassAggregatesKeepOrderCountsImmutabilityAndTieBreaks() {
+        val visibleBigA = FileEntry(
+            "/storage/emulated/0/Download/photo.jpg", "photo.jpg", 500, 1, false, FileCategory.IMAGES,
+        )
+        val hiddenBig = FileEntry(
+            "/storage/emulated/0/.secret/hidden.jpg", "hidden.jpg", 900, 2, false, FileCategory.IMAGES,
+            hidden = true,
+        )
+        val visibleBigB = FileEntry(
+            "/storage/emulated/0/DCIM/photo2.jpg", "photo2.jpg", 500, 3, false, FileCategory.IMAGES,
+        )
+        val zero = FileEntry(
+            "/storage/emulated/0/Music/zero.mp3", "zero.mp3", 0, 4, false, FileCategory.AUDIO,
+        )
+        val hiddenDoc = FileEntry(
+            "/storage/emulated/0/Download/.doc.pdf", ".doc.pdf", 100, 5, false, FileCategory.DOCUMENTS,
+            hidden = true,
+        )
+        val dir = FileEntry("/storage/emulated/0/DCIM", "DCIM", 0, 6, true, FileCategory.OTHER)
+        val fileList = listOf(visibleBigA, hiddenBig, visibleBigB, zero, hiddenDoc)
+        val index = ScanIndex(listOf(dir) + fileList, fileList, listOf(root), 0)
+
+        val imagesVisible = IndexQueries.categoryEntries(index, CategoryKey.IMAGES, includeHidden = false)
+        assertEquals(listOf("photo.jpg", "photo2.jpg"), imagesVisible.map { it.name })
+        assertEquals(
+            listOf("photo.jpg"),
+            IndexQueries.categoryEntries(index, CategoryKey.DOWNLOADS, includeHidden = false).map { it.name },
+        )
+        assertEquals(
+            listOf("photo.jpg", ".doc.pdf"),
+            IndexQueries.categoryEntries(index, CategoryKey.DOWNLOADS, includeHidden = true).map { it.name },
+        )
+        try {
+            @Suppress("UNCHECKED_CAST")
+            (imagesVisible as MutableList<FileEntry>).add(visibleBigA)
+            fail("La liste des catégories doit être non modifiable")
+        } catch (_: UnsupportedOperationException) {
+        }
+        try {
+            @Suppress("UNCHECKED_CAST")
+            (IndexQueries.categoryCounts(index, true) as MutableMap<CategoryKey, Int>)[CategoryKey.IMAGES] = 99
+            fail("Les compteurs doivent être non modifiables")
+        } catch (_: UnsupportedOperationException) {
+        }
+
+        assertEquals(2, IndexQueries.categoryCounts(index, false)[CategoryKey.IMAGES])
+        assertEquals(3, IndexQueries.categoryCounts(index, true)[CategoryKey.IMAGES])
+        assertEquals(1, IndexQueries.categoryCounts(index, false)[CategoryKey.DOWNLOADS])
+        assertEquals(2, IndexQueries.categoryCounts(index, true)[CategoryKey.DOWNLOADS])
+        assertEquals(0, IndexQueries.categoryCounts(index, false)[CategoryKey.VIDEOS])
+
+        assertEquals(1_000L, IndexQueries.breakdown(index, false)[FileCategory.IMAGES])
+        assertEquals(1_900L, IndexQueries.breakdown(index, true)[FileCategory.IMAGES])
+        assertEquals(0L, IndexQueries.breakdown(index, false)[FileCategory.DOCUMENTS])
+        assertEquals(100L, IndexQueries.breakdown(index, true)[FileCategory.DOCUMENTS])
+
+        assertEquals(
+            listOf("photo.jpg", "photo2.jpg"),
+            IndexQueries.largestFiles(index, false, 15).map { it.name },
+        )
+        assertEquals(
+            listOf("hidden.jpg", "photo.jpg", "photo2.jpg", ".doc.pdf"),
+            IndexQueries.largestFiles(index, true, 15).map { it.name },
+        )
+
+        assertEquals(
+            listOf("photo.jpg"),
+            IndexQueries.search(index, "PHOTO", "/storage/emulated/0/Download", false).map { it.name },
+        )
+    }
+
+    @Test
     fun largestFilesNegativeLimitStillFailsLikeTake() {
         try {
             IndexQueries.largestFiles(index, includeHidden = false, limit = -1)

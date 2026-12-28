@@ -140,7 +140,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 207 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 208 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -240,7 +240,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 │   ├── DuplicatesFinder.kt  duplicates (size → one-pass SHA-256 ≤ 64 KiB, prefix filter → full SHA-256 above)
 │   ├── DuplicateSelection.kt safe selection (one copy kept per group)
 │   ├── IndexQueries.kt      index queries (categories, search, analysis)
-│   ├── IndexStats.kt        precomputed per-index aggregates (categories, breakdown, top 15, normalized names)
+│   ├── IndexStats.kt        precomputed per-index aggregates in one pass (categories, breakdown, top 15, normalized names)
 │   ├── Storage.kt           volumes, NIO scanner (attributes + DirectoryStream, symlinks/dedup by fileKey), in-memory index
 │   ├── EntryTexts.kt        pure labels and subtitles (thread-safe formatted counts)
 │   ├── LocalEntries.kt      NIO local entries (browser listing with sorted rows and empty state, favorites and recents validated in one attribute read)
@@ -275,9 +275,11 @@ app/src/main/java/fr/gestionnaire/fichiers/
 - The in-memory storage index (`Android` and `.thumbnails` folders excluded) is invalidated
   after every write and rebuilt on demand. Its aggregates (counts and lists per category,
   type breakdown, top 15 largest files, normalized names for search) are precomputed once at
-  build time. Scanning uses NIO (`Files.readAttributes` and `Files.newDirectoryStream`): one
-  attribute read per entry, symlinks followed without loops, and duplicate folders/roots
-  detected with `fileKey()`.
+  build time in a single pass over entries and a single pass over files, filling visible and
+  all-files views together; top-15 heaps only allocate entries actually kept and discarded
+  candidates allocate nothing. Scanning uses NIO (`Files.readAttributes` and
+  `Files.newDirectoryStream`): one attribute read per entry, symlinks followed without loops,
+  and duplicate folders/roots detected with `fileKey()`.
 - Preferences (display, sort, favorites, recents) are cached in memory and kept in sync with
   `SharedPreferences` (app writes and system listener); sort settings are read in a single call.
   Validating whether favorites and recents still exist runs off the main thread, once per list
@@ -289,7 +291,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 207 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 208 JUnit 4 tests:
 
 - `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes), names,
   sorting (folded name/extension keys ignoring case, accents and ligatures without `Collator`,
@@ -303,7 +305,8 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 207 JUnit 4 tests
   stale index size, oldest copy kept, progress bounds, "one copy remains" safeguard), index
   queries (precomputed aggregate equivalence with
   reference semantics: empty index, single entry, folders only, all hidden, equal sizes,
-  limits beyond top 15, scoped search and synthetic index);
+  limits beyond top 15, scoped search and synthetic index, plus single-pass order, counts,
+  unmodifiable collections, hidden/visible breakdown and top tie-breaks);
 - `DestCodecTest.kt`, `PathRemapTest.kt`: screen codec (tab bounds, search containing `:`,
   unknown categories) and path remapping (neighboring prefixes preserved);
 - `PrefsLogicTest.kt`: default sort migration (v0/v1 → date descending, v2 preserved), favorites/

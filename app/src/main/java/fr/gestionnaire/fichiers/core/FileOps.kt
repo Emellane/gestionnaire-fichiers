@@ -105,7 +105,16 @@ object FileOps {
         return size to count
     }
 
-    fun copyToDir(items: List<File>, destDir: File, onProgress: ((String) -> Unit)? = null): List<File> {
+    /**
+     * Copie chaque élément vers [destDir]. [onItemDone] est appelé après chaque copie réussie
+     * (avec source → destination réelle) afin que l'appelant puisse traiter un échec partiel.
+     */
+    fun copyToDir(
+        items: List<File>,
+        destDir: File,
+        onItemDone: ((MoveResult) -> Unit)? = null,
+        onProgress: ((String) -> Unit)? = null,
+    ): List<File> {
         if (!destDir.exists() && !destDir.mkdirs()) throw IOException("Destination inaccessible")
         val created = ArrayList<File>()
         for (src in items) {
@@ -124,12 +133,21 @@ object FileOps {
                 throw t
             }
             created.add(dst)
+            onItemDone?.invoke(MoveResult(src, dst))
         }
         return created
     }
 
-    /** Déplace chaque élément vers [destDir] et renvoie les couples source → destination réels. */
-    fun moveToDir(items: List<File>, destDir: File, onProgress: ((String) -> Unit)? = null): List<MoveResult> {
+    /**
+     * Déplace chaque élément vers [destDir] et renvoie les couples source → destination réels.
+     * [onItemDone] est appelé après chaque déplacement réussi pour traiter un échec partiel.
+     */
+    fun moveToDir(
+        items: List<File>,
+        destDir: File,
+        onItemDone: ((MoveResult) -> Unit)? = null,
+        onProgress: ((String) -> Unit)? = null,
+    ): List<MoveResult> {
         if (!destDir.exists() && !destDir.mkdirs()) throw IOException("Destination inaccessible")
         val destCanonical = destDir.canonicalPath
         val moved = ArrayList<MoveResult>()
@@ -143,6 +161,7 @@ object FileOps {
             val dst = File(destDir, name)
             move(src, dst, onProgress)
             moved.add(MoveResult(src, dst))
+            onItemDone?.invoke(MoveResult(src, dst))
         }
         return moved
     }

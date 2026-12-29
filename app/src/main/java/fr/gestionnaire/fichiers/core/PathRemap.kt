@@ -9,12 +9,20 @@ object PathRemap {
 
     fun remapPath(path: String, oldPath: String, newPath: String): String {
         if (path == oldPath) return newPath
-        val prefix = oldPath.trimEnd('/') + "/"
+        // Android utilise toujours « / » ; les tests JVM sous Windows manipulent des chemins « \ ».
+        val sep = separatorOf(oldPath)
+        val prefix = oldPath.trimEnd(sep) + sep
         return if (path.startsWith(prefix)) {
-            newPath.trimEnd('/') + "/" + path.substring(prefix.length)
+            newPath.trimEnd(sep) + sep + path.substring(prefix.length)
         } else {
             path
         }
+    }
+
+    private fun separatorOf(path: String): Char = when {
+        '/' in path -> '/'
+        '\\' in path -> '\\'
+        else -> '/'
     }
 
     fun remapPaths(paths: List<String>, oldPath: String, newPath: String): List<String> =

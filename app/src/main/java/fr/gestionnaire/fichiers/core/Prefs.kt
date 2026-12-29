@@ -100,12 +100,26 @@ internal fun mergeRecent(
     return updated
 }
 
-/** Applique le remappage de chemin aux récents, en conservant la date d'ouverture. */
-internal fun remapRecents(recents: List<RecentItem>, oldPath: String, newPath: String): List<RecentItem> =
-    recents.map { item ->
+/**
+ * Applique le remappage de chemin aux récents, en conservant la date d'ouverture.
+ * Si le remappage crée un doublon de chemin, seule l'entrée la plus récente est conservée.
+ */
+internal fun remapRecents(recents: List<RecentItem>, oldPath: String, newPath: String): List<RecentItem> {
+    val out = ArrayList<RecentItem>(recents.size)
+    val indexByPath = HashMap<String, Int>(recents.size)
+    for (item in recents) {
         val path = PathRemap.remapPath(item.path, oldPath, newPath)
-        if (path == item.path) item else item.copy(path = path)
+        val mapped = if (path == item.path) item else item.copy(path = path)
+        val existing = indexByPath[path]
+        if (existing == null) {
+            indexByPath[path] = out.size
+            out.add(mapped)
+        } else if (mapped.openedAt > out[existing].openedAt) {
+            out[existing] = mapped
+        }
     }
+    return out
+}
 
 private const val PREFS_NAME = "settings"
 private const val KEY_HIDDEN = "show_hidden"

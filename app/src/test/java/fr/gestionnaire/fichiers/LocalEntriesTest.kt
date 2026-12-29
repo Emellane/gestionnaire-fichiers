@@ -129,6 +129,31 @@ class LocalEntriesTest {
     }
 
     @Test
+    fun browserListingReportsUnreadableWhenListingFailsOrCannotRead() {
+        // listFiles() renvoie null alors que canRead() répond vrai (échec d'E/S ou permission) :
+        // le dossier doit être signalé illisible, pas vide.
+        val failing = object : File(tmp.root, "illisible") {
+            override fun isDirectory(): Boolean = true
+            override fun canRead(): Boolean = true
+            override fun listFiles(): Array<File>? = null
+        }
+        assertEquals(
+            LocalEntries.DirListing.Present(emptyList(), LocalEntries.EmptyDir.UNREADABLE),
+            LocalEntries.browserListing(failing, showHidden = false, mode = SortMode.NAME, ascending = true),
+        )
+
+        val denied = object : File(tmp.root, "refuse") {
+            override fun isDirectory(): Boolean = true
+            override fun canRead(): Boolean = false
+            override fun listFiles(): Array<File>? = null
+        }
+        assertEquals(
+            LocalEntries.DirListing.Present(emptyList(), LocalEntries.EmptyDir.UNREADABLE),
+            LocalEntries.browserListing(denied, showHidden = true, mode = SortMode.DATE, ascending = false),
+        )
+    }
+
+    @Test
     fun browserListingSortsFoldersFirstAndFiltersHiddenEntries() {
         val dir = File(tmp.root, "tri").apply { mkdirs() }
         fun dirEntry(name: String, modified: Long) = File(dir, name).apply {

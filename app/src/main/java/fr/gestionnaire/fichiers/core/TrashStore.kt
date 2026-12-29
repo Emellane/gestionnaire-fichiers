@@ -125,16 +125,21 @@ internal class TrashFiles(private val trashDir: File) {
         }
     }
 
-    /** Lit l'index, purge les éléments expirés ou orphelins, et renvoie les entrées conservées. */
+    /**
+     * Lit l'index, purge les éléments expirés ou sans fichier stocké (entrées fantômes),
+     * et renvoie les entrées conservées.
+     */
     private fun loadAndPurge(now: Long): MutableList<TrashEntry> {
         val all = readIndex()
         val kept = ArrayList<TrashEntry>()
-        val expired = ArrayList<TrashEntry>()
+        val dropped = ArrayList<TrashEntry>()
         for (e in all) {
-            if (TrashPolicy.isExpired(e.deletedAt, now)) expired.add(e) else kept.add(e)
+            val expired = TrashPolicy.isExpired(e.deletedAt, now)
+            val missing = !storedFile(e).exists()
+            if (expired || missing) dropped.add(e) else kept.add(e)
         }
-        if (expired.isNotEmpty()) {
-            for (e in expired) FileOps.deleteRecursive(File(dataDir, e.id))
+        if (dropped.isNotEmpty()) {
+            for (e in dropped) runCatching { FileOps.deleteRecursive(File(dataDir, e.id)) }
             writeIndex(kept)
         }
         // Dossiers sans entrée d'index (reliquats d'une opération interrompue).
@@ -191,13 +196,30 @@ internal class TrashFiles(private val trashDir: File) {
             }
             try {
                 FileOps.move(src, dest)
-                entries.add(TrashEntry(id, name, src.path, size, isDir, now))
-                moved++
             } catch (_: Exception) {
                 runCatching { FileOps.deleteRecursive(folder) }
+                continue
             }
+            entries.add(TrashEntry(id, name, src.path, size, isDir, now))
+            try {
+                // Écriture immédiate : un arrêt brutal en cours de lot ne doit pas laisser
+                // les éléments déjà déplacés hors de l'index (ils seraient purgés comme orphelins).
+                writeIndex(entries)
+            } catch (e: Exception) {
+                entries.removeAt(entries.lastIndex)
+                val restored = runCatching {
+                    if (!src.exists()) {
+                        FileOps.move(dest, src)
+                        true
+                    } else {
+                        false
+                    }
+                }.getOrDefault(false)
+                if (restored) runCatching { FileOps.deleteRecursive(folder) }
+                throw e
+            }
+            moved++
         }
-        writeIndex(entries)
         moved
     }
 

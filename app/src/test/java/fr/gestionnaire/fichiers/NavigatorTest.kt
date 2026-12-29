@@ -129,8 +129,11 @@ class NavigatorTest {
             ),
             nav.stackSnapshot(),
         )
-        // Le codec sauvegardé par l'application est relu à l'identique.
-        assertEquals(stack, nav.saveStack())
+        // L'ancienne pile « s:-:facture » reste relue ; elle est réécrite au format courant « s2: ».
+        assertEquals(
+            listOf("t:0", "b:/stockage/emulated/0", "c:${CategoryKey.AUDIO.name}", "s2::facture", "r"),
+            nav.saveStack(),
+        )
     }
 
     @Test

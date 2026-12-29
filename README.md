@@ -140,7 +140,7 @@ Requirements: JDK 17/21, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```powershell
 cd gestionnaire-fichiers
-.\gradlew.bat --console=plain testReleaseUnitTest   # 221 JUnit 4 tests (JVM + Robolectric)
+.\gradlew.bat --console=plain testReleaseUnitTest   # 235 JUnit 4 tests (JVM + Robolectric)
 .\gradlew.bat --console=plain assembleRelease
 ```
 
@@ -234,7 +234,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 │   ├── EntrySort.kt         sorting and comparators (folders first, precomputed case/accent/ligature-folded keys)
 │   ├── TextMatch.kt         case/accent/ligature normalization
 │   ├── TrashPolicy.kt       30-day retention policy
-│   ├── TrashStore.kt        trash (move, restore, purge)
+│   ├── TrashStore.kt        trash (move with per-item index write and rollback, restore, purge of expired and ghost entries)
 │   ├── ZipUtils.kt          creation, listing, safe extraction (zip slip protection)
 │   ├── FileOps.kt           recursive copy/move/delete
 │   ├── DuplicatesFinder.kt  duplicates (size → one-pass SHA-256 ≤ 64 KiB, prefix filter → full SHA-256 above)
@@ -291,7 +291,7 @@ app/src/main/java/fr/gestionnaire/fichiers/
 
 ## Tests
 
-Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 221 JUnit 4 tests:
+Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 235 JUnit 4 tests:
 
 - `CoreTest.kt`: file types, formatting (oracle `String.format` over ~140,000 sizes, unit
   promotion on rounding), names (255-byte UTF-8 limit, truncation of long bases/emoji),
@@ -302,24 +302,28 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 221 JUnit 4 tests
   ZIP (creation, listing, extraction, selection, zip slip, self-excluding archive, unique
   entries for duplicate top-level names, symlink loop guard), file
   operations (unique names, copy/move into itself refused, cleanup of partial destination on
-  failed copy, exact source/destination mapping of moves), duplicates (content, hidden/empty
-  files, large files with common prefix or differing first 64 KiB block, 64 KiB boundary,
-  lowercase fixed-width SHA-256 hex, canonical path counted once even from an alias path,
-  stale index size, oldest copy kept, bounds and two-phase progression, "one copy remains"
-  safeguard), index
+  failed copy, exact source/destination mapping of moves, per-item completion callback for
+  partial batches), duplicates (content, hidden/empty files, large files with common prefix
+  or differing first 64 KiB block, 64 KiB boundary, lowercase fixed-width SHA-256 hex,
+  canonical path counted once even from an alias path, stale index size, oldest copy kept,
+  bounds and two-phase progression, progress ending at 100% even without size groups,
+  "one copy remains" safeguard), index
   queries (precomputed aggregate equivalence with
   reference semantics: empty index, single entry, folders only, all hidden, equal sizes,
   limits beyond top 15, scoped search and synthetic index, plus single-pass order, counts,
   unmodifiable collections, hidden/visible breakdown and top tie-breaks);
-- `DestCodecTest.kt`, `PathRemapTest.kt`: screen codec (tab bounds, search containing `:`,
-  unknown categories) and path remapping (neighboring prefixes preserved);
+- `DestCodecTest.kt`, `PathRemapTest.kt`: screen codec (tab bounds, search containing `:` or
+  `%` kept in the `s2:` format with legacy `s:` still decoded, unknown categories) and path
+  remapping (neighboring prefixes preserved, exact path and descendants, Windows separators);
 - `PrefsLogicTest.kt`: default sort migration (v0/v1 → date descending, v2 preserved), favorites/
-  recents JSON (invalid entries ignored), capped recents merge;
+  recents JSON (invalid entries ignored), capped recents merge, deduplicated recents after
+  path remapping (most recent entry kept);
 - `EntryTextsTest.kt`, `LocalEntriesTest.kt`: pure presentation texts (volume labels, file/folder
   subtitles, French counts, bounded percentages), adapter rows (`EntryRow`: full/compact
   subtitles computed on demand) and NIO local entries (files, folders, hidden items, browser
-  listing: missing path, empty/hidden-only/unreadable states, folders first and sort orders,
-  existing favorites in order, recents without duplicates or folders);
+  listing: missing path, empty/hidden-only/unreadable states including a failed `listFiles()`,
+  folders first and sort orders, existing favorites in order, recents without duplicates or
+  folders);
 - `StorageScannerTest.kt`: exact equivalence of the NIO scanner with the legacy `File.listFiles()`
   traversal on a temporary tree (entries, sizes, dates, order), nested/duplicate/missing roots in
   both orders, `DirectoryStream`/`listFiles` ordering, and symbolic links (files, folders, loops,
@@ -333,7 +337,8 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 221 JUnit 4 tests
   obsolete key/result discarded, compute failure releases loading and notifies, reset and
   invalidation-token changes clear ready and in-flight values and reschedule);
 - `TrashFilesTest.kt`: trash on a temporary folder (move, deduplicated ancestor, cleaned
-  orphans, corrupted index, 30-day purge, restore with renamed conflict);
+  orphans, corrupted index, 30-day purge, restore with renamed conflict, ghost entries without
+  a stored file purged, index written after each moved item);
 - `ShareAccessTest.kt`: allowed share roots (volumes, trash, app-owned external folder only),
   rejection of neighboring paths and `..` traversal;
 - `FileOpsStreamTest.kt`: block stream copy (integrity, zero-length reads not treated as end of
@@ -355,8 +360,12 @@ Unit tests (`app/src/test/java/fr/gestionnaire/fichiers/`) — 221 JUnit 4 tests
   tabs, 150 ms debounced search with filtered results, search reloads exiting selection mode
   and restoring the search field, ZIP re-extraction into a new folder, asynchronous display of
   validated favorites/recents, empty and hidden-only folders with hidden-files toggle, sorted
-  category screen with grid toggle reusing the ready listing), and volumes/scanner/index
-  (exclusions, hidden files, `IndexStore` cache, refresh and invalidation during a scan).
+  category screen with grid toggle reusing the ready listing, move/copy paste remapping
+  favorites and recents, clipboard kept after copy for repeated pastes, partial move failure
+  keeping completed remaps and the remaining clipboard, APK install permission dialog shown
+  before any recent is recorded, recent recorded only after a successful launch), and
+  volumes/scanner/index (exclusions, hidden files, `IndexStore` cache, refresh and invalidation
+  during a scan).
 
 Robolectric and `org.json` are declared as `testImplementation` only.
 `app/src/test/resources/robolectric.properties` pins `sdk=35` to use the locally available

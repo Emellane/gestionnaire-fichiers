@@ -787,6 +787,44 @@ class FileOpsTest {
     }
 
     @Test
+    fun copyToDirReportsCompletedItemsBeforeFailure() {
+        val root = tmp.root
+        val a = File(root, "a.txt").apply { writeText("A") }
+        val dest = File(root, "dest").apply { mkdirs() }
+        val inside = File(dest, "sous").apply { mkdirs() }
+        val completed = ArrayList<FileOps.MoveResult>()
+        try {
+            // Le premier élément est copié, le second (dossier contenant la destination) est refusé.
+            FileOps.copyToDir(listOf(a, dest), inside, onItemDone = { completed.add(it) })
+            fail("La copie du dossier dans lui-même aurait dû échouer")
+        } catch (_: FileOps.FileOpException) {
+        }
+        assertEquals(1, completed.size)
+        assertEquals(a, completed.single().source)
+        assertEquals(File(inside, "a.txt"), completed.single().destination)
+        assertEquals("A", File(inside, "a.txt").readText())
+    }
+
+    @Test
+    fun moveToDirReportsCompletedItemsBeforeFailure() {
+        val root = tmp.root
+        val a = File(root, "a.txt").apply { writeText("A") }
+        val dest = File(root, "dest").apply { mkdirs() }
+        val inside = File(dest, "sous").apply { mkdirs() }
+        val completed = ArrayList<FileOps.MoveResult>()
+        try {
+            FileOps.moveToDir(listOf(a, dest), inside, onItemDone = { completed.add(it) })
+            fail("Le déplacement du dossier dans lui-même aurait dû échouer")
+        } catch (_: FileOps.FileOpException) {
+        }
+        assertEquals(1, completed.size)
+        assertEquals(a, completed.single().source)
+        assertEquals(File(inside, "a.txt"), completed.single().destination)
+        assertFalse(a.exists())
+        assertEquals("A", File(inside, "a.txt").readText())
+    }
+
+    @Test
     fun folderStatsAndDelete() {
         val root = tmp.root
         val folder = File(root, "f").apply { mkdirs() }
@@ -1005,6 +1043,26 @@ class DuplicatesFinderTest {
         assertTrue(progress.isNotEmpty())
         assertTrue(progress.all { it in 0..100 })
         assertEquals(100, progress.last())
+    }
+
+    @Test
+    fun progressEndsAtHundredWhenNoSizeGroupExists() {
+        val root = tmp.root
+        // Tailles strictement différentes (1, 2, 3 octets) : aucun groupe de taille possible.
+        val entries = listOf(
+            entryOf(File(root, "a.bin").apply { writeText("1") }),
+            entryOf(File(root, "b.bin").apply { writeText("22") }),
+            entryOf(File(root, "c.bin").apply { writeText("333") }),
+        )
+        val progress = ArrayList<Int>()
+        val groups = DuplicatesFinder.find(entries) { progress.add(it) }
+        assertTrue(groups.isEmpty())
+        assertEquals(listOf(100), progress)
+
+        // Liste vide : la progression aboutit aussi à 100 %.
+        val emptyProgress = ArrayList<Int>()
+        assertTrue(DuplicatesFinder.find(emptyList()) { emptyProgress.add(it) }.isEmpty())
+        assertEquals(listOf(100), emptyProgress)
     }
 
     @Test

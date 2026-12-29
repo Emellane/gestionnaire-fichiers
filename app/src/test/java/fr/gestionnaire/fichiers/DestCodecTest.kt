@@ -72,6 +72,28 @@ class DestCodecTest {
     }
 
     @Test
+    fun searchKeepsColonsAndPercentsInScopeDirAndQuery() {
+        roundTrip(Dest.Search("/stockage/a:b", "facture"))
+        roundTrip(Dest.Search("/stockage/a:b/c:d", "facture:2026:01"))
+        roundTrip(Dest.Search("/stockage/100%", "50%:ok"))
+        roundTrip(Dest.Search("/stockage/%3A", "%25:%3A"))
+        // Un dossier de portée vide est normalisé en null (recherche globale), comme dans l'application.
+        assertEquals(Dest.Search(null, ""), decodeDest(encodeDest(Dest.Search("", ""))))
+        roundTrip(Dest.Search(null, ""))
+
+        // Le nouveau format échappe le séparateur dans le dossier de portée et la requête.
+        assertEquals("s2:/a%3Ab:x%3Ay%2525", encodeDest(Dest.Search("/a:b", "x:y%25")))
+        assertEquals(Dest.Search("/a:b", "x:y%25"), decodeDest("s2:/a%3Ab:x%3Ay%2525"))
+        assertEquals(Dest.Search("/stockage/été/文档", "a:b"), decodeDest(encodeDest(Dest.Search("/stockage/été/文档", "a:b"))))
+        assertEquals(Dest.Search(null, ""), decodeDest("s2::"))
+        assertEquals(Dest.Search("-", ""), decodeDest("s2:-:"))
+        // Un pourcentage non produit par l'encodage est conservé tel quel.
+        assertEquals(Dest.Search("/a", "%41"), decodeDest("s2:/a:%41"))
+        assertNull(decodeDest("s2:"))
+        assertNull(decodeDest("s2:/a"))
+    }
+
+    @Test
     fun singleLetterDestinations() {
         assertEquals(Dest.Recents, decodeDest("r"))
         assertEquals(Dest.Analysis, decodeDest("a"))

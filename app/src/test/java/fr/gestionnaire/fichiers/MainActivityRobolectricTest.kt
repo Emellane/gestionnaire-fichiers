@@ -760,4 +760,181 @@ class MainActivityRobolectricTest {
         assertEquals(listOf("photo.jpg", "rect.png"), entryRows(activity)?.map { it.entry.name })
         assertTrue(hasText(activity, "2 éléments"))
     }
+
+    @Test
+    fun movePasteRemapsFavoritesAndRecentsThenClearsClipboard() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        val src = File(root, "deplacer.txt").apply { writeText("contenu") }
+        val target = File(root, "Cible").apply { mkdirs() }
+        Prefs.addFavorites(context, listOf(src.absolutePath))
+        Prefs.addRecent(context, src.absolutePath, now = 1_000L)
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("Le fichier à déplacer doit être listé") {
+            entryRows(activity)?.any { it.entry.name == "deplacer.txt" } == true
+        }
+        longClickEntry(activity, "deplacer.txt")
+        assertTrue(hasText(activity, "1 sélectionné"))
+        clickText(activity, "Déplacer")
+        assertTrue(hasText(activity, "Déplacer ici (1)"))
+
+        clickEntry(activity, "Cible")
+        awaitUntil("Le dossier cible doit être ouvert") {
+            hasText(activity, "Dossier vide") && hasText(activity, "Déplacer ici (1)")
+        }
+        clickText(activity, "Déplacer ici (1)")
+
+        val moved = File(target, "deplacer.txt")
+        awaitUntil("Le fichier doit être déplacé dans le dossier cible") {
+            moved.isFile && !src.exists()
+        }
+        awaitUntil("Favoris et récents doivent pointer vers le nouveau chemin") {
+            Prefs.favorites(context) == listOf(moved.absolutePath) &&
+                Prefs.recents(context).map { it.path } == listOf(moved.absolutePath)
+        }
+        awaitUntil("Le presse-papiers doit être vidé et le fichier listé") {
+            !hasText(activity, "Déplacer ici (1)") &&
+                entryRows(activity)?.map { it.entry.name } == listOf("deplacer.txt")
+        }
+        assertEquals("contenu", moved.readText())
+    }
+
+    @Test
+    fun copyPasteKeepsClipboardAndAllowsRepeatedPaste() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        val src = File(root, "copie.txt").apply { writeText("données") }
+        val target = File(root, "Cible").apply { mkdirs() }
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("Le fichier à copier doit être listé") {
+            entryRows(activity)?.any { it.entry.name == "copie.txt" } == true
+        }
+        longClickEntry(activity, "copie.txt")
+        clickText(activity, "Copier")
+        assertTrue(hasText(activity, "Coller ici (1)"))
+
+        clickEntry(activity, "Cible")
+        awaitUntil("Le dossier cible doit être ouvert") {
+            hasText(activity, "Dossier vide") && hasText(activity, "Coller ici (1)")
+        }
+        clickText(activity, "Coller ici (1)")
+        awaitUntil("La copie doit apparaître dans le dossier cible") {
+            File(target, "copie.txt").isFile
+        }
+        awaitUntil("Le presse-papiers doit rester actif après une copie") {
+            entryRows(activity)?.map { it.entry.name } == listOf("copie.txt") &&
+                hasText(activity, "Coller ici (1)")
+        }
+        assertTrue("La source reste en place", src.isFile)
+        assertEquals("données", File(target, "copie.txt").readText())
+
+        clickText(activity, "Coller ici (1)")
+        awaitUntil("Une seconde copie doit créer un nom unique") {
+            entryRows(activity)?.map { it.entry.name }?.toSet() == setOf("copie (1).txt", "copie.txt")
+        }
+        assertEquals("données", File(target, "copie (1).txt").readText())
+    }
+
+    @Test
+    fun partialMovePasteRemapsCompletedItemsAndKeepsRemainingClipboard() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        val folderA = File(root, "A").apply { mkdirs() }
+        File(folderA, "note.txt").writeText("note A")
+        val folderB = File(root, "B").apply { mkdirs() }
+        val insideB = File(folderB, "Cible").apply { mkdirs() }
+        assertTrue(folderA.setLastModified(2_000L))
+        assertTrue(folderB.setLastModified(1_000L))
+        Prefs.addFavorites(context, listOf(folderA.absolutePath, folderB.absolutePath))
+        Prefs.addRecent(context, File(folderA, "note.txt").absolutePath, now = 1_000L)
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("Les deux dossiers doivent être listés dans l'ordre attendu") {
+            entryRows(activity)?.map { it.entry.name } == listOf("A", "B")
+        }
+        longClickEntry(activity, "A")
+        longClickEntry(activity, "B")
+        assertTrue(hasText(activity, "2 sélectionnés"))
+        clickText(activity, "Déplacer")
+        assertTrue(hasText(activity, "Déplacer ici (2)"))
+
+        clickEntry(activity, "B")
+        awaitUntil("Le dossier B doit être ouvert") {
+            entryRows(activity)?.map { it.entry.name } == listOf("Cible") &&
+                hasText(activity, "Déplacer ici (2)")
+        }
+        clickEntry(activity, "Cible")
+        awaitUntil("Le dossier Cible doit être ouvert") {
+            hasText(activity, "Dossier vide") && hasText(activity, "Déplacer ici (2)")
+        }
+        clickText(activity, "Déplacer ici (2)")
+
+        // A est déplacé dans Cible, puis B échoue (la destination se trouve dans B).
+        val movedA = File(insideB, "A")
+        awaitUntil("Le premier élément doit être déplacé") {
+            movedA.isDirectory && !folderA.exists()
+        }
+        awaitUntil("Le dialogue d'erreur doit s'afficher") {
+            val dialog = ShadowDialog.getLatestDialog()
+            dialog != null && dialog.isShowing &&
+                dialogTexts(dialog).any { it.contains("déplacer un dossier dans lui-même") }
+        }
+        val errorDialog = ShadowDialog.getLatestDialog()
+        clickDialogText(errorDialog, "OK")
+        assertFalse(errorDialog.isShowing)
+
+        val movedNote = File(movedA, "note.txt")
+        awaitUntil("Favoris et récents de A doivent être remappés malgré l'échec partiel") {
+            Prefs.favorites(context).contains(movedA.absolutePath) &&
+                Prefs.recents(context).singleOrNull()?.path == movedNote.absolutePath
+        }
+        assertTrue("B reste en place après l'échec", folderB.isDirectory && insideB.isDirectory)
+        awaitUntil("Seul l'élément non déplacé doit rester dans le presse-papiers") {
+            hasText(activity, "Déplacer ici (1)")
+        }
+        assertEquals("note A", movedNote.readText())
+    }
+
+    @Test
+    fun openingApkWithoutInstallPermissionAsksFirstWithoutRecordingRecent() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        File(root, "application.apk").writeText("apk")
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("L'APK doit être listé") {
+            entryRows(activity)?.any { it.entry.name == "application.apk" } == true
+        }
+        clickEntry(activity, "application.apk")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull(dialog)
+        assertTrue(dialog.isShowing)
+        assertTrue(dialogTexts(dialog).contains("Autoriser l'installation"))
+        assertTrue("Aucun récent ne doit être ajouté avant l'ouverture réelle", Prefs.recents(context).isEmpty())
+    }
+
+    @Test
+    fun openingFileRecordsRecentAfterLaunchSucceeds() {
+        grantAllFilesAccess()
+        val root = Environment.getExternalStorageDirectory()
+        val note = File(root, "note.txt").apply { writeText("bonjour") }
+
+        val activity = launch()
+        openPrimaryVolume(activity)
+        awaitUntil("Le fichier doit être listé") {
+            entryRows(activity)?.any { it.entry.name == "note.txt" } == true
+        }
+        clickEntry(activity, "note.txt")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(note.absolutePath), Prefs.recents(context).map { it.path })
+    }
 }

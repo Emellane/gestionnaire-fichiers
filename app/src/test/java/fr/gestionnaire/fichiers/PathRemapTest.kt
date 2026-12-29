@@ -20,6 +20,22 @@ class PathRemapTest {
     }
 
     @Test
+    fun windowsSeparatorsAreRewrittenForExactPathAndDescendants() {
+        assertEquals(
+            "C:\\b\\nouveau\\sous\\f.txt",
+            PathRemap.remapPath("C:\\a\\ancien\\sous\\f.txt", "C:\\a\\ancien", "C:\\b\\nouveau"),
+        )
+        assertEquals(
+            "C:\\b\\nouveau\\f.txt",
+            PathRemap.remapPath("C:\\a\\ancien\\f.txt", "C:\\a\\ancien\\", "C:\\b\\nouveau\\"),
+        )
+        assertEquals(
+            "C:\\a\\ancien2\\f.txt",
+            PathRemap.remapPath("C:\\a\\ancien2\\f.txt", "C:\\a\\ancien", "C:\\b\\nouveau"),
+        )
+    }
+
+    @Test
     fun similarPrefixIsNotTouched() {
         assertEquals("/a/ancien2/f.txt", PathRemap.remapPath("/a/ancien2/f.txt", "/a/ancien", "/b/nouveau"))
         assertEquals("/a/ancien", PathRemap.remapPath("/a/ancien", "/a/anc", "/b/nouveau"))

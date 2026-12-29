@@ -2244,28 +2244,64 @@ class MainActivity : Activity() {
         }
         val move = clip.move
         val ctx = applicationContext
+        // Éléments déjà copiés/déplacés, renseignés sur le thread d'arrière-plan au fil du lot.
+        val completed = ArrayList<FileOps.MoveResult>()
+        fun applyMovedResults() {
+            if (!move || completed.isEmpty()) return
+            for (result in completed) {
+                Prefs.replacePath(ctx, result.source.path, result.destination.path)
+                remapNavigation(result.source.path, result.destination.path)
+            }
+            favorites = Prefs.favorites(this).toSet()
+        }
+        fun dropMovedFromClipboard() {
+            if (!move) return
+            val movedPaths = completed.map { it.source.path }.toSet()
+            val remaining = clipboard?.paths?.filter { it !in movedPaths }
+            clipboard = if (remaining.isNullOrEmpty()) null else clipboard?.copy(paths = remaining)
+        }
+        fun toastPartialFailure() {
+            if (completed.isEmpty()) return
+            val message = if (move) {
+                if (completed.size == 1) "1 élément déplacé avant l'échec" else "${completed.size} éléments déplacés avant l'échec"
+            } else {
+                if (completed.size == 1) "1 élément copié avant l'échec" else "${completed.size} éléments copiés avant l'échec"
+            }
+            Ui.toast(this, message)
+        }
         runFileOp(
             title = if (move) "Déplacement…" else "Copie…",
             initialMessage = "Destination : ${dirTitle(destDir.absolutePath)}…",
             onError = { e ->
+                // Un échec en cours de lot ne doit pas masquer les éléments déjà traités :
+                // on remappe favoris/récents/navigation et on retire du presse-papiers les déplacés.
+                applyMovedResults()
+                dropMovedFromClipboard()
+                toastPartialFailure()
                 showError(e)
                 refreshAfterChange()
             },
             work = { setMessage ->
                 if (move) {
-                    FileOps.moveToDir(sources, destDir) { name -> setMessage("Déplacement de $name") }
+                    FileOps.moveToDir(
+                        sources,
+                        destDir,
+                        onItemDone = { completed.add(it) },
+                        onProgress = { name -> setMessage("Déplacement de $name") },
+                    )
                 } else {
-                    FileOps.copyToDir(sources, destDir) { name -> setMessage("Copie de $name") }
-                        .map { FileOps.MoveResult(it, it) }
+                    FileOps.copyToDir(
+                        sources,
+                        destDir,
+                        onItemDone = { completed.add(it) },
+                        onProgress = { name -> setMessage("Copie de $name") },
+                    ).map { FileOps.MoveResult(it, it) }
                 }
             },
         ) { created ->
             if (move) {
+                applyMovedResults()
                 clipboard = null
-                for (result in created) {
-                    Prefs.replacePath(ctx, result.source.path, result.destination.path)
-                    remapNavigation(result.source.path, result.destination.path)
-                }
             }
             Ui.toast(
                 this,
@@ -2794,7 +2830,6 @@ class MainActivity : Activity() {
     }
 
     private fun openFileExternally(file: File, forceChooser: Boolean = false) {
-        Prefs.addRecent(applicationContext, file.path)
         val uri = FileShareProvider.uriFor(this, file)
         val mime = FileTypes.mimeFor(file.name)
         val isApk = FileTypes.isApk(file.name)
@@ -2820,9 +2855,11 @@ class MainActivity : Activity() {
         }
         try {
             if (forceChooser) startActivity(Intent.createChooser(intent, "Ouvrir avec")) else startActivity(intent)
+            Prefs.addRecent(applicationContext, file.path)
         } catch (_: ActivityNotFoundException) {
             try {
                 startActivity(Intent.createChooser(intent, "Ouvrir avec"))
+                Prefs.addRecent(applicationContext, file.path)
             } catch (_: Exception) {
                 Ui.toast(this, "Aucune application ne peut ouvrir ce fichier")
             }

@@ -75,7 +75,8 @@ object LocalEntries {
         if (children.isEmpty()) {
             val anyHidden = !showHidden && raw?.any { it.name.startsWith(".") } == true
             val empty = when {
-                !dir.canRead() -> EmptyDir.UNREADABLE
+                // listFiles() peut échouer (null) même quand canRead() répond vrai : dossier illisible.
+                raw == null || !dir.canRead() -> EmptyDir.UNREADABLE
                 anyHidden -> EmptyDir.HIDDEN_ONLY
                 else -> EmptyDir.EMPTY
             }

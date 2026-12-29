@@ -165,4 +165,27 @@ class PrefsLogicTest {
         val items = listOf(RecentItem("/x", 1L), RecentItem("/y", 2L))
         assertEquals(items, remapRecents(items, "/a", "/b"))
     }
+
+    @Test
+    fun remapRecentsDeduplicatesRemappedPathKeepingMostRecent() {
+        val items = listOf(
+            RecentItem("/a/ancien.txt", 5L),
+            RecentItem("/b/nouveau.txt", 9L),
+            RecentItem("/b/autre.txt", 2L),
+        )
+        assertEquals(
+            listOf(RecentItem("/b/nouveau.txt", 9L), RecentItem("/b/autre.txt", 2L)),
+            remapRecents(items, "/a/ancien.txt", "/b/nouveau.txt"),
+        )
+
+        // Si l'entrée remappée est la plus récente, c'est elle qui est conservée.
+        val newer = listOf(
+            RecentItem("/a/ancien.txt", 12L),
+            RecentItem("/b/nouveau.txt", 4L),
+        )
+        assertEquals(
+            listOf(RecentItem("/b/nouveau.txt", 12L)),
+            remapRecents(newer, "/a/ancien.txt", "/b/nouveau.txt"),
+        )
+    }
 }

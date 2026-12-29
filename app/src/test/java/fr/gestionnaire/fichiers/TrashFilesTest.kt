@@ -111,6 +111,37 @@ class TrashFilesTest {
     }
 
     @Test
+    fun indexEntryWithoutStoredFileIsPurgedAsGhost() {
+        val f = file("fantome.txt", "x")
+        trash.moveToTrash(listOf(f), now = 100L)
+        val entry = trash.list(100L).single()
+        assertTrue(trash.storedFile(entry).delete())
+
+        // Le fichier stocké a disparu : l'entrée ne doit pas rester comme fantôme dans la liste.
+        assertTrue(trash.list(100L).isEmpty())
+        assertFalse(indexFile.readText().contains(entry.id))
+        assertFalse(File(dataDir, entry.id).exists())
+    }
+
+    @Test
+    fun indexIsWrittenAfterEachMovedItem() {
+        val a = file("a.txt", "a")
+        val b = file("b.txt", "b")
+        val firstIndexedAtCallback = ArrayList<Boolean>()
+        trash.moveToTrash(
+            listOf(a, b),
+            onProgress = {
+                // onProgress est appelé avant de traiter l'élément courant : au premier passage
+                // rien n'est encore indexé, au second le premier élément doit déjà l'être.
+                firstIndexedAtCallback.add(indexFile.exists() && indexFile.readText().contains("\"a.txt\""))
+            },
+            now = 10L,
+        )
+        assertEquals(listOf(false, true), firstIndexedAtCallback)
+        assertEquals(setOf("a.txt", "b.txt"), TrashFiles(trashDir).list(10L).map { it.name }.toSet())
+    }
+
+    @Test
     fun corruptIndexIsTreatedAsEmptyThenRepaired() {
         trashDir.mkdirs()
         indexFile.writeText("pas du json")

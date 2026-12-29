@@ -65,7 +65,10 @@ object DuplicatesFinder {
             bySize.getOrPut(candidate.size) { ArrayList() }.add(candidate)
         }
         val sizeGroups = bySize.filterValues { it.size > 1 }
-        if (sizeGroups.isEmpty()) return emptyList()
+        if (sizeGroups.isEmpty()) {
+            onProgress?.invoke(100)
+            return emptyList()
+        }
 
         val digest = MessageDigest.getInstance("SHA-256")
         val groups = ArrayList<DuplicateGroup>()
